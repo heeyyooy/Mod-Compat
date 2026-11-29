@@ -21,6 +21,7 @@ jobs:
           distribution: temurin
           java-version: "21"
       - name: Set up Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.2.1"
@@ -29,7 +30,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Mod-Compat-NeoForge-1.21.1-1.1.0
+          name: Mod-Compat-NeoForge-1.21.1-1.2.0
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
