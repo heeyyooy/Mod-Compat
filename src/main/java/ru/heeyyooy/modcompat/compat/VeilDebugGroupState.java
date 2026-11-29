@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Tracks Veil's OpenGL debug groups on the thread that owns the GL context.
  *
  * Veil 4.3.2 mirrors ActiveProfiler push/pop calls to glPushDebugGroup/glPopDebugGroup.
- * An unmatched pop on the render thread would underflow the OpenGL debug-group stack.
+ * An unmatched pop during Spatial GUI's screen pass can underflow the OpenGL debug-group stack.
  */
 public final class VeilDebugGroupState {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -24,15 +24,19 @@ public final class VeilDebugGroupState {
     }
 
     /**
-     * @return true when a matching tracked push exists; false when the pop must be skipped
+     * @param spatialGuiRendering true while Spatial GUI is displaying a screen or closing it
+     * @return true when the pop should be allowed
      */
-    public static boolean onPop() {
+    public static boolean onPop(boolean spatialGuiRendering) {
         int depth = DEPTH.get();
         if (depth <= 0) {
-            if (WARNED.compareAndSet(false, true)) {
-                LOGGER.warn("[Mod Compat] Suppressed an unmatched Veil GL debug-group pop to prevent GL_STACK_UNDERFLOW.");
+            if (spatialGuiRendering) {
+                if (WARNED.compareAndSet(false, true)) {
+                    LOGGER.warn("[Mod Compat] Suppressed an unmatched Veil GL debug-group pop during Spatial GUI rendering to prevent GL_STACK_UNDERFLOW.");
+                }
+                return false;
             }
-            return false;
+            return true;
         }
 
         if (depth == 1) {
