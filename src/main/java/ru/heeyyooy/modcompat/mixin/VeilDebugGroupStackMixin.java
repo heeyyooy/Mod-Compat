@@ -1,5 +1,6 @@
 package ru.heeyyooy.modcompat.mixin;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,12 +19,15 @@ public abstract class VeilDebugGroupStackMixin {
 
     @Inject(method = "pushDebugGroup", at = @At("HEAD"), remap = false)
     private void modCompat$trackDebugGroupPush(CharSequence message, CallbackInfo ci) {
-        VeilDebugGroupState.onPush();
+        if (RenderSystem.isOnRenderThread()) {
+            VeilDebugGroupState.onPush();
+        }
     }
 
     @Inject(method = "popDebugGroup", at = @At("HEAD"), cancellable = true, remap = false)
     private void modCompat$guardDebugGroupPop(CallbackInfo ci) {
-        if (!VeilDebugGroupState.onPop(SpatialGuiState.isActiveOrClosing())) {
+        if (RenderSystem.isOnRenderThread()
+                && !VeilDebugGroupState.onPop(SpatialGuiState.isActiveOrClosing())) {
             ci.cancel();
         }
     }
