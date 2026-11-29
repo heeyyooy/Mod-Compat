@@ -12,6 +12,7 @@ public final class SpatialGuiState {
 
     private static volatile boolean lookupComplete;
     private static Method isActiveMethod;
+    private static Method isClosingScreenMethod;
 
     private SpatialGuiState() {
     }
@@ -31,7 +32,29 @@ public final class SpatialGuiState {
             return Boolean.TRUE.equals(method.invoke(null));
         } catch (ReflectiveOperationException | LinkageError exception) {
             isActiveMethod = null;
-            LOGGER.warn("[Mod Compat] Could not query the Spatial GUI API; crosshair compatibility is disabled.", exception);
+            LOGGER.warn("[Mod Compat] Could not query the Spatial GUI API; Spatial GUI compatibility hooks are disabled.", exception);
+            return false;
+        }
+    }
+
+    /**
+     * Includes the close animation, during which Spatial GUI still draws its 3D screen.
+     */
+    public static boolean isActiveOrClosing() {
+        if (isActive()) {
+            return true;
+        }
+
+        Method method = isClosingScreenMethod;
+        if (method == null) {
+            return false;
+        }
+
+        try {
+            return Boolean.TRUE.equals(method.invoke(null));
+        } catch (ReflectiveOperationException | LinkageError exception) {
+            isClosingScreenMethod = null;
+            LOGGER.warn("[Mod Compat] Could not query the Spatial GUI closing state; close-animation compatibility is disabled.", exception);
             return false;
         }
     }
@@ -52,6 +75,11 @@ public final class SpatialGuiState {
                         false,
                         SpatialGuiState.class.getClassLoader());
                 isActiveMethod = api.getMethod("isActive");
+                try {
+                    isClosingScreenMethod = api.getMethod("isClosingScreen");
+                } catch (NoSuchMethodException ignored) {
+                    // Older Spatial GUI versions may not expose close-animation state.
+                }
             } catch (ReflectiveOperationException | LinkageError exception) {
                 LOGGER.warn("[Mod Compat] Spatial GUI is present, but its public API could not be found.", exception);
             } finally {
