@@ -6,7 +6,8 @@
   "client": [
     "InteracticPickupActionMixin",
     "InteracticSwivelRaycastMixin",
-    "SwivelSpatialGuiCrosshairMixin"
+    "SwivelSpatialGuiCrosshairMixin",
+    "SableSpatialGuiRenderMixin"
   ],
   "injectors": {
     "defaultRequire": 1
