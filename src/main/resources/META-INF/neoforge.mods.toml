@@ -8,8 +8,8 @@ version = "${version}"
 displayName = "${mod_name}"
 authors = "heeyyooy"
 description = '''
-Client-side compatibility addon for Swivel, Interactic Renewed, Spatial GUI and Sable.
-Keeps the third-person Orbit Camera crosshair off Spatial GUI screens, makes Interactic Renewed item targeting follow Swivel's orbit-camera aim, and avoids the Sable/Spatial GUI sub-level render-pass conflict.
+Client-side compatibility addon for Swivel, Interactic Renewed, Spatial GUI and Veil.
+Keeps the third-person Orbit Camera crosshair off Spatial GUI screens, makes Interactic Renewed item targeting follow Swivel's orbit-camera aim, and guards Veil 4.3.2 debug-group pops while Spatial GUI renders.
 '''
 
 [[dependencies.modcompat]]
@@ -48,9 +48,9 @@ ordering = "AFTER"
 side = "CLIENT"
 
 [[dependencies.modcompat]]
-modId = "sable"
+modId = "veil"
 type = "optional"
-versionRange = "[2.0.6,)"
+versionRange = "[4.3.2,4.3.3)"
 ordering = "AFTER"
 side = "CLIENT"
 
