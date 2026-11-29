@@ -7,7 +7,7 @@
     "InteracticPickupActionMixin",
     "InteracticSwivelRaycastMixin",
     "SwivelSpatialGuiCrosshairMixin",
-    "SableSpatialGuiRenderMixin"
+    "VeilDebugGroupStackMixin"
   ],
   "injectors": {
     "defaultRequire": 1
