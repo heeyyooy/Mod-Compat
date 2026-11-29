@@ -12,7 +12,7 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 
 Veil 4.3.2 mirrors Minecraft's render-profiler push/pop calls to OpenGL debug-group operations. An unmatched glPopDebugGroup() produces GL_STACK_UNDERFLOW. Mod Compat tracks Veil debug groups on the GL render thread and suppresses a pop only when no matching tracked push exists while Spatial GUI is active or closing.
 
-This is a diagnostics-only workaround: it does not disable Spatial GUI, change Sable's sub-level rendering, hide blocks, or pause physics and world simulation. If the warning appears in the log, Mod Compat has intercepted an unmatched debug-group pop.
+This is a diagnostics-only workaround: it does not disable Spatial GUI, change Sable's sub-level rendering, hide blocks, or pause physics and world simulation.
 
 ## Supported versions
 
@@ -25,7 +25,7 @@ This is a diagnostics-only workaround: it does not disable Spatial GUI, change S
 
 ## Installation
 
-Place Mod-Compat-NeoForge-1.21.1-1.2.0.jar in your client's mods folder. Install only the original mods whose integrations you need.
+Place Mod-Compat-NeoForge-1.21.1-1.0.0.jar in your client's mods folder. Install only the original mods whose integrations you need.
 
 ## Build
 
@@ -35,7 +35,7 @@ Requires **Java 21**. Run on Windows:
 gradlew.bat clean build
 ~~~
 
-Output: build/libs/Mod-Compat-NeoForge-1.21.1-1.2.0.jar
+Output: build/libs/Mod-Compat-NeoForge-1.21.1-1.0.0.jar
 
 ## License
 
@@ -57,7 +57,7 @@ MIT.
 
 Veil 4.3.2 сопоставляет вызовы push/pop игрового профайлера с операциями OpenGL debug-групп. Лишний glPopDebugGroup() вызывает GL_STACK_UNDERFLOW. Mod Compat отслеживает debug-группы Veil на потоке рендеринга и блокирует pop только тогда, когда для него нет соответствующего отслеженного push и Spatial GUI открыт или закрывается.
 
-Это исправление затрагивает только диагностический стек OpenGL: Spatial GUI остаётся включённым, отрисовка подуровней Sable не отключается, блоки не скрываются, физика и симуляция мира продолжают работать. Предупреждение Mod Compat в логе означает, что лишний pop был перехвачен.
+Это исправление затрагивает только диагностический стек OpenGL: Spatial GUI остаётся включённым, отрисовка подуровней Sable не отключается, блоки не скрываются, физика и симуляция мира продолжают работать.
 
 ## Поддерживаемые версии
 
@@ -70,7 +70,7 @@ Veil 4.3.2 сопоставляет вызовы push/pop игрового пр�
 
 ## Установка
 
-Помести Mod-Compat-NeoForge-1.21.1-1.2.0.jar в папку mods клиента. Устанавливай только те исходные моды, интеграции с которыми тебе нужны.
+Помести Mod-Compat-NeoForge-1.21.1-1.0.0.jar в папку mods клиента. Устанавливай только те исходные моды, интеграции с которыми тебе нужны.
 
 ## Сборка
 
@@ -80,7 +80,7 @@ Veil 4.3.2 сопоставляет вызовы push/pop игрового пр�
 gradlew.bat clean build
 ~~~
 
-Готовый файл: build/libs/Mod-Compat-NeoForge-1.21.1-1.2.0.jar
+Готовый файл: build/libs/Mod-Compat-NeoForge-1.21.1-1.0.0.jar
 
 ## Лицензия
 
