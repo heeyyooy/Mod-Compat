@@ -7,12 +7,17 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 - **Swivel + Spatial GUI** — hides the Orbit Camera crosshair in 3D interfaces.
 - **Swivel + Interactic Renewed** — fixes aiming and one-click pickup of dropped items with Orbit Camera.
 - **Veil 4.3.2 + Spatial GUI** — guards against unmatched OpenGL debug-group pops during 3D screen rendering.
+- **Dynamic Surroundings 0.4.9** — hides the `Configure Sounds` and `Attributions` buttons from the vanilla Music & Sounds settings screen without disabling the mod or changing its sound features.
 
 ### Veil / Spatial GUI workaround
 
 Veil 4.3.2 mirrors Minecraft's render-profiler push/pop calls to OpenGL debug-group operations. An unmatched glPopDebugGroup() produces GL_STACK_UNDERFLOW. Mod Compat tracks Veil debug groups on the GL render thread and suppresses a pop only when no matching tracked push exists while Spatial GUI is active or closing.
 
 This is a diagnostics-only workaround: it does not disable Spatial GUI, change Sable's sub-level rendering, hide blocks, or pause physics and world simulation.
+
+### Dynamic Surroundings sound settings
+
+Dynamic Surroundings 0.4.9 adds its `Configure Sounds` and `Attributions` buttons as children of the sound screen's footer layout. Mod Compat skips adding only those two buttons. The vanilla `Done` button and Dynamic Surroundings' sound features remain available.
 
 ## Supported versions
 
@@ -22,6 +27,7 @@ This is a diagnostics-only workaround: it does not disable Spatial GUI, change S
 - Interactic Renewed: 0.2.3+1.21.1
 - Spatial GUI: 1.12.0-hotfix+1.21.1
 - Veil: 4.3.2 (also bundled inside Sable 2.0.6)
+- Dynamic Surroundings: 0.4.9 (NeoForge)
 
 ## Installation
 
@@ -52,12 +58,17 @@ MIT.
 - **Swivel + Spatial GUI** — скрывает прицел Orbit Camera в 3D-интерфейсах.
 - **Swivel + Interactic Renewed** — исправляет наведение и подбор выброшенных предметов одним нажатием ПКМ при использовании Orbit Camera.
 - **Veil 4.3.2 + Spatial GUI** — защищает стек OpenGL debug-групп от лишнего pop во время отрисовки 3D-интерфейса.
+- **Dynamic Surroundings 0.4.9** — скрывает кнопки `Configure Sounds` и `Attributions` в меню «Музыка и звуки», не отключая сам мод и его звуковые функции.
 
 ### Обходной путь для Veil / Spatial GUI
 
 Veil 4.3.2 сопоставляет вызовы push/pop игрового профайлера с операциями OpenGL debug-групп. Лишний glPopDebugGroup() вызывает GL_STACK_UNDERFLOW. Mod Compat отслеживает debug-группы Veil на потоке рендеринга и блокирует pop только тогда, когда для него нет соответствующего отслеженного push и Spatial GUI открыт или закрывается.
 
 Это исправление затрагивает только диагностический стек OpenGL: Spatial GUI остаётся включённым, отрисовка подуровней Sable не отключается, блоки не скрываются, физика и симуляция мира продолжают работать.
+
+### Настройки звука Dynamic Surroundings
+
+Dynamic Surroundings 0.4.9 добавляет кнопки `Configure Sounds` и `Attributions` как дочерние элементы нижнего блока меню звука. Mod Compat пропускает добавление только этих двух кнопок. Штатная кнопка «Готово» и звуковые функции Dynamic Surroundings остаются доступными.
 
 ## Поддерживаемые версии
 
@@ -67,6 +78,7 @@ Veil 4.3.2 сопоставляет вызовы push/pop игрового пр�
 - Interactic Renewed: 0.2.3+1.21.1
 - Spatial GUI: 1.12.0-hotfix+1.21.1
 - Veil: 4.3.2 (также поставляется внутри Sable 2.0.6)
+- Dynamic Surroundings: 0.4.9 (NeoForge)
 
 ## Установка
 
