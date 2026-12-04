@@ -7,6 +7,7 @@
     "DynamicSurroundingsSoundButtonsMixin",
     "InteracticPickupActionMixin",
     "InteracticSwivelRaycastMixin",
+    "SableSubLevelSettingsButtonMixin",
     "SwivelSpatialGuiCrosshairMixin",
     "VeilDebugGroupStackMixin"
   ],

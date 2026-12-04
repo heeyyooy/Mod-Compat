@@ -8,6 +8,7 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 - **Swivel + Interactic Renewed** — fixes aiming and one-click pickup of dropped items with Orbit Camera.
 - **Veil 4.3.2 + Spatial GUI** — guards against unmatched OpenGL debug-group pops during 3D screen rendering.
 - **Dynamic Surroundings 0.4.9** — hides the `Configure Sounds` and `Attributions` buttons from the vanilla Music & Sounds settings screen without disabling the mod or changing its sound features.
+- **Sable 2.0.6** — hides the `Sub-Level Settings...` button from the vanilla Options screen without disabling Sable or its sub-level functionality.
 
 ### Veil / Spatial GUI workaround
 
@@ -19,6 +20,10 @@ This is a diagnostics-only workaround: it does not disable Spatial GUI, change S
 
 Dynamic Surroundings 0.4.9 adds its `Configure Sounds` and `Attributions` buttons as children of the sound screen's footer layout. Mod Compat skips adding only those two buttons. The vanilla `Done` button and Dynamic Surroundings' sound features remain available.
 
+### Sable sub-level settings button
+
+Sable 2.0.6 adds a `Sub-Level Settings...` button to the vanilla Options screen when an integrated server is available. Mod Compat skips registering the button identified by Sable's `options.sable_menu` translation key. Sable itself, sub-levels, and server settings remain enabled.
+
 ## Supported versions
 
 - Minecraft: 1.21.1
@@ -28,6 +33,7 @@ Dynamic Surroundings 0.4.9 adds its `Configure Sounds` and `Attributions` button
 - Spatial GUI: 1.12.0-hotfix+1.21.1
 - Veil: 4.3.2 (also bundled inside Sable 2.0.6)
 - Dynamic Surroundings: 0.4.9 (NeoForge)
+- Sable: 2.0.6 (NeoForge)
 
 ## Installation
 
@@ -59,6 +65,7 @@ MIT.
 - **Swivel + Interactic Renewed** — исправляет наведение и подбор выброшенных предметов одним нажатием ПКМ при использовании Orbit Camera.
 - **Veil 4.3.2 + Spatial GUI** — защищает стек OpenGL debug-групп от лишнего pop во время отрисовки 3D-интерфейса.
 - **Dynamic Surroundings 0.4.9** — скрывает кнопки `Configure Sounds` и `Attributions` в меню «Музыка и звуки», не отключая сам мод и его звуковые функции.
+- **Sable 2.0.6** — скрывает кнопку `Sub-Level Settings...` в главном меню настроек, не отключая Sable и функциональность подуровней.
 
 ### Обходной путь для Veil / Spatial GUI
 
@@ -70,6 +77,10 @@ Veil 4.3.2 сопоставляет вызовы push/pop игрового пр�
 
 Dynamic Surroundings 0.4.9 добавляет кнопки `Configure Sounds` и `Attributions` как дочерние элементы нижнего блока меню звука. Mod Compat пропускает добавление только этих двух кнопок. Штатная кнопка «Готово» и звуковые функции Dynamic Surroundings остаются доступными.
 
+### Кнопка настроек подуровней Sable
+
+Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в главное меню настроек, когда доступен интегрированный сервер. Mod Compat пропускает регистрацию кнопки с ключом перевода `options.sable_menu`. Сам Sable, подуровни и серверные настройки продолжают работать.
+
 ## Поддерживаемые версии
 
 - Minecraft: 1.21.1
@@ -79,6 +90,7 @@ Dynamic Surroundings 0.4.9 добавляет кнопки `Configure Sounds` и
 - Spatial GUI: 1.12.0-hotfix+1.21.1
 - Veil: 4.3.2 (также поставляется внутри Sable 2.0.6)
 - Dynamic Surroundings: 0.4.9 (NeoForge)
+- Sable: 2.0.6 (NeoForge)
 
 ## Установка
 

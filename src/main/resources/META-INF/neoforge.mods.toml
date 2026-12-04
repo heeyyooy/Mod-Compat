@@ -8,8 +8,8 @@ version = "${version}"
 displayName = "${mod_name}"
 authors = "heeyyooy"
 description = '''
-Client-side compatibility addon for Swivel, Interactic Renewed, Spatial GUI, Veil and Dynamic Surroundings.
-Keeps the third-person Orbit Camera crosshair off Spatial GUI screens, makes Interactic Renewed item targeting follow Swivel's orbit-camera aim, guards Veil 4.3.2 debug-group pops while Spatial GUI renders, and hides Dynamic Surroundings 0.4.9 sound-settings buttons.
+Client-side compatibility addon for Swivel, Interactic Renewed, Spatial GUI, Veil, Dynamic Surroundings and Sable.
+Keeps the third-person Orbit Camera crosshair off Spatial GUI screens, makes Interactic Renewed item targeting follow Swivel's orbit-camera aim, guards Veil 4.3.2 debug-group pops while Spatial GUI renders, hides Dynamic Surroundings 0.4.9 sound-settings buttons, and hides Sable 2.0.6's Sub-Level Settings button.
 '''
 
 [[dependencies.modcompat]]
@@ -58,6 +58,13 @@ side = "CLIENT"
 modId = "dsurround"
 type = "optional"
 versionRange = "[0.4.9,0.4.10)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.modcompat]]
+modId = "sable"
+type = "optional"
+versionRange = "[2.0.6,2.0.7)"
 ordering = "AFTER"
 side = "CLIENT"
 
