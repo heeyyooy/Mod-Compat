@@ -1,9 +1,8 @@
 package ru.heeyyooy.modcompat.mixin;
 
-import net.minecraft.client.player.AbstractClientPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
-import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import ru.heeyyooy.modcompat.compat.DiegesisEmfAnimationCompat;
@@ -16,30 +15,26 @@ import ru.heeyyooy.modcompat.compat.DiegesisEmfAnimationCompat;
 @Mixin(targets = "com.pockyl.diegesis.impl.client.body.OtherAnimations", remap = false)
 public abstract class DiegesisOtherAnimationsMixin {
 
-    @Shadow(remap = false)
-    private static boolean takesNow(AbstractClientPlayer player) {
-        throw new AssertionError();
-    }
-
-    @Shadow(remap = false)
-    private static boolean takesNowExceptEmf(AbstractClientPlayer player) {
+    @Invoker(value = "emfPlayerModel", remap = false)
+    private static boolean modCompat$invokeEmfPlayerModel() {
         throw new AssertionError();
     }
 
     @Redirect(
-            method = "takesFromStation",
+            method = "takesNow",
             at = @At(
                     value = "INVOKE",
-                    target = "Lcom/pockyl/diegesis/impl/client/body/OtherAnimations;takesNow(Lnet/minecraft/client/player/AbstractClientPlayer;)Z",
+                    target = "Lcom/pockyl/diegesis/impl/client/body/OtherAnimations;emfPlayerModel()Z",
                     remap = false
             ),
             remap = false
     )
-    private static boolean modCompat$letStationPuppetHandleEmf(AbstractClientPlayer player) {
+    private static boolean modCompat$letStationPuppetHandleEmf() {
         if (DiegesisEmfAnimationCompat.canLetPuppetHandleEmf()) {
-            // Keep every other compatibility check; only EMF is handled by the pause bridge.
-            return takesNowExceptEmf(player);
+            // Diegesis should not yield its station puppet to EMF: the compatibility bridge pauses only EMF's player animation.
+            return false;
         }
-        return takesNow(player);
+        // Preserve Diegesis' original check whenever the compatibility conditions are not met.
+        return modCompat$invokeEmfPlayerModel();
     }
 }
