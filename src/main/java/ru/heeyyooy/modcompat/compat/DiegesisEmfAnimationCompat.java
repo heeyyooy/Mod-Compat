@@ -252,6 +252,13 @@ public final class DiegesisEmfAnimationCompat {
         }
     }
 
+    private static void warnDiegesisLookup(String message, Throwable exception) {
+        if (!diegesisLookupWarningLogged) {
+            diegesisLookupWarningLogged = true;
+            LOGGER.warn("[Mod Compat] {}", message, exception);
+        }
+    }
+
     private static void warnRuntime(String message, Throwable exception) {
         if (!runtimeWarningLogged) {
             runtimeWarningLogged = true;
