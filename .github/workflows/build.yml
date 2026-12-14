@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -20,12 +20,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.2.1"
       - name: Build mod
-        run: gradle clean build --no-daemon
+        shell: pwsh
+        run: ./gradlew.bat clean build
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
