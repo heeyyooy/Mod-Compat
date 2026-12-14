@@ -24,11 +24,15 @@ Dynamic Surroundings 0.4.9 adds its `Configure Sounds` and `Attributions` button
 
 Sable 2.0.6 adds a `Sub-Level Settings...` button to the vanilla Options screen when an integrated server is available. Mod Compat skips registering the button identified by Sable's `options.sable_menu` translation key. Sable itself, sub-levels, and server settings remain enabled.
 
-### Diegesis / EMF player animation compatibility
+### Diegesis / Deck the Fir / Hands-On / EMF player animation compatibility
 
-**Diegesis 1.0.0-beta.27 + Deck the Fir 1.0.0 + EMF** — keeps EMF's custom player model and texture, but pauses its per-player CEM animation while Diegesis is actively animating that player's body at a station. This prevents EMF animation from overwriting the pose used by Deck the Fir and other Diegesis-based stations. EMF animations resume when the player leaves the station.
+Tested with **Diegesis 1.0.0-beta.27**, **Deck the Fir 1.0.0**, **Hands-On Furniture 1.4.0**, **Hands-On Delight 1.10.0**, and **EMF 3.3.12** on NeoForge 1.21.1.
 
-The same frame-level bridge applies to active Diegesis body animations used by Hands-On Furniture and Hands-On Delight. It is client-side and uses EMF's public pause/resume API; if that API is unavailable, the integration stays inactive rather than disabling EMF or the resource pack.
+When Diegesis has a visible player-body animation, Mod Compat pauses only that player's EMF CEM animation and resumes it when the Diegesis body animation is no longer active. EMF's custom player model and texture remain available.
+
+For Deck the Fir, Mod Compat also adjusts Diegesis' EMF player-model ownership check so that EMF's player model detection does not make the Diegesis station puppet give up control of the player's pose. This adjustment is enabled only when Diegesis, Deck the Fir, and the required EMF animation API are all present; Diegesis' other animation-compatibility checks are preserved.
+
+The frame-level synchronization also covers visible Diegesis body animations triggered by Hands-On Furniture and Hands-On Delight. The integration is client-side and uses EMF's pause/resume API. If the required API is unavailable, the Diegesis/EMF integration remains inactive rather than disabling EMF or the resource pack.
 
 ## Supported versions
 
@@ -42,9 +46,11 @@ The same frame-level bridge applies to active Diegesis body animations used by H
 - Sable: 2.0.6 (NeoForge)
 - Diegesis: 1.0.0-beta.27 (NeoForge)
 - Deck the Fir: 1.0.0 (NeoForge)
-- Hands-On Furniture: 1.4.0
-- Hands-On Delight: 1.10.0
-- EMF: a build exposing `EMFAnimationApi.pauseAllCustomAnimationsForEntity` and `resumeAllCustomAnimationsForEntity`
+- Framework: 0.13.11 (NeoForge; present in the tested Hands-On setup)
+- Hands-On Furniture: 1.4.0 (NeoForge)
+- Hands-On Delight: 1.10.0 (NeoForge)
+- Entity Model Features (EMF): 3.3.12 (NeoForge 1.21.1; must expose `EMFAnimationApi.pauseAllCustomAnimationsForEntity` and `resumeAllCustomAnimationsForEntity`)
+- Entity Texture Features (ETF): 7.2.7 (NeoForge 1.21.1; present in the tested EMF setup)
 
 ## Installation
 
@@ -52,13 +58,15 @@ Place Mod-Compat-NeoForge-1.21.1-1.0.0.jar in your client's mods folder. Install
 
 ## Build
 
-Requires **Java 21**. Run on Windows:
+Requires **Java 21**. Open **PowerShell** in the repository root (the directory containing `gradlew.bat`) and run:
 
 ~~~powershell
-gradlew.bat clean build
+./gradlew.bat clean build
 ~~~
 
-Output: build/libs/Mod-Compat-NeoForge-1.21.1-1.0.0.jar
+On the first run, the self-bootstrapping batch launcher downloads Gradle 9.2.1. The same PowerShell command is used by the Windows GitHub Actions build.
+
+Output: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.0.jar`
 
 ## License
 
@@ -92,11 +100,15 @@ Dynamic Surroundings 0.4.9 добавляет кнопки `Configure Sounds` и
 
 Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в главное меню настроек, когда доступен интегрированный сервер. Mod Compat пропускает регистрацию кнопки с ключом перевода `options.sable_menu`. Сам Sable, подуровни и серверные настройки продолжают работать.
 
-### Совместимость анимаций игроков Diegesis / EMF
+### Совместимость анимаций Diegesis / Deck the Fir / Hands-On / EMF
 
-**Diegesis 1.0.0-beta.27 + Deck the Fir 1.0.0 + EMF** — сохраняет кастомную модель и текстуру игрока EMF, но временно приостанавливает CEM-анимацию конкретного игрока, пока Diegesis управляет его позой у станции. Это не позволяет анимации EMF перезаписывать движения персонажа при украшении ёлки Deck the Fir и взаимодействии с другими станциями на Diegesis. После выхода из станции анимации EMF возобновляются.
+Проверено на **Diegesis 1.0.0-beta.27**, **Deck the Fir 1.0.0**, **Hands-On Furniture 1.4.0**, **Hands-On Delight 1.10.0** и **EMF 3.3.12** в NeoForge 1.21.1.
 
-Та же синхронизация применяется к активным анимациям тела Diegesis, используемым Hands-On Furniture и Hands-On Delight. Исправление работает на клиенте через публичный API EMF для паузы и возобновления анимаций. Если нужного API в установленной версии EMF нет, интеграция просто не включается и не отключает EMF или ресурспак.
+Когда у Diegesis активна видимая анимация тела игрока, Mod Compat приостанавливает только CEM-анимацию этого игрока в EMF. Когда анимация тела Diegesis завершается, анимация EMF возобновляется. Кастомная модель и текстура игрока EMF остаются доступными.
+
+Для Deck the Fir Mod Compat также изменяет проверку владения моделью игрока в Diegesis: наличие модели игрока EMF больше не заставляет станционную куклу Diegesis уступать управление позой персонажа. Это изменение включается только при наличии Diegesis, Deck the Fir и необходимого API анимаций EMF. Остальные проверки совместимости анимаций Diegesis сохраняются.
+
+Покадровая синхронизация также охватывает видимые анимации тела Diegesis, которые запускают Hands-On Furniture и Hands-On Delight. Исправление работает на клиенте через API EMF для приостановки и возобновления анимаций. Если необходимого API нет, интеграция Diegesis/EMF не включается и не отключает EMF или ресурспак.
 
 ## Поддерживаемые версии
 
@@ -110,9 +122,11 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 - Sable: 2.0.6 (NeoForge)
 - Diegesis: 1.0.0-beta.27 (NeoForge)
 - Deck the Fir: 1.0.0 (NeoForge)
-- Hands-On Furniture: 1.4.0
-- Hands-On Delight: 1.10.0
-- EMF: сборка с API `EMFAnimationApi.pauseAllCustomAnimationsForEntity` и `resumeAllCustomAnimationsForEntity`
+- Framework: 0.13.11 (NeoForge; используется в проверенной сборке Hands-On)
+- Hands-On Furniture: 1.4.0 (NeoForge)
+- Hands-On Delight: 1.10.0 (NeoForge)
+- Entity Model Features (EMF): 3.3.12 (NeoForge 1.21.1; необходимы методы API `EMFAnimationApi.pauseAllCustomAnimationsForEntity` и `resumeAllCustomAnimationsForEntity`)
+- Entity Texture Features (ETF): 7.2.7 (NeoForge 1.21.1; установлен в проверенной сборке с EMF)
 
 ## Установка
 
@@ -120,13 +134,15 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 
 ## Сборка
 
-Требуется **Java 21**. В Windows выполни:
+Требуется **Java 21**. Открой **PowerShell** в корневой папке репозитория (там, где находится `gradlew.bat`) и выполни:
 
 ~~~powershell
-gradlew.bat clean build
+./gradlew.bat clean build
 ~~~
 
-Готовый файл: build/libs/Mod-Compat-NeoForge-1.21.1-1.0.0.jar
+При первом запуске самонастраивающийся BAT-файл автоматически скачает Gradle 9.2.1. Та же команда PowerShell используется для сборки в GitHub Actions на Windows.
+
+Готовый файл: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.0.jar`
 
 ## Лицензия
 
