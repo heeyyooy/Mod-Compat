@@ -9,6 +9,7 @@
 - Guard Veil 4.3.2's OpenGL debug-group stack against unmatched pops while Spatial GUI is active or closing, preventing the reported GL_STACK_UNDERFLOW without changing Sable rendering or physics.
 - Hide Dynamic Surroundings 0.4.9's Configure Sounds and Attributions buttons from the Music & Sounds screen while keeping its Done button and sound features intact.
 - Hide Sable 2.0.6's Sub-Level Settings button while keeping Sable and sub-level functionality enabled.
-- Synchronize Diegesis player-body animations with EMF by pausing the player's CEM animation only while a station animation is active, then resuming it afterward. This keeps Deck the Fir's puppet animation working with EMF player models.
+- For the tested Diegesis 1.0.0-beta.27 + Deck the Fir 1.0.0 combination, preserve Diegesis station-puppet control when an EMF player model is present; pause only that player's EMF CEM animation while a visible Diegesis body animation is active, then resume it afterward.
+- Synchronize visible Diegesis body animations used by Hands-On Furniture 1.4.0 and Hands-On Delight 1.10.0 with EMF's per-player CEM animation.
 - Keep all target mods optional and all compatibility hooks client-side.
-- Add a self-bootstrapping Windows Gradle launcher (gradlew.bat clean build).
+- Build locally and in GitHub Actions on Windows with PowerShell using `./gradlew.bat clean build`. The self-bootstrapping launcher downloads Gradle 9.2.1 when it is not already installed in its local Gradle directory.
