@@ -5,6 +5,8 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "DynamicSurroundingsSoundButtonsMixin",
+    "DiegesisBodyAnimatorMixin",
+    "DiegesisOtherAnimationsMixin",
     "InteracticPickupActionMixin",
     "InteracticSwivelRaycastMixin",
     "SableSubLevelSettingsButtonMixin",

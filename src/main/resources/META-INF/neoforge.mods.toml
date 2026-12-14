@@ -8,8 +8,8 @@ version = "${version}"
 displayName = "${mod_name}"
 authors = "heeyyooy"
 description = '''
-Client-side compatibility addon for Swivel, Interactic Renewed, Spatial GUI, Veil, Dynamic Surroundings and Sable.
-Keeps the third-person Orbit Camera crosshair off Spatial GUI screens, makes Interactic Renewed item targeting follow Swivel's orbit-camera aim, guards Veil 4.3.2 debug-group pops while Spatial GUI renders, hides Dynamic Surroundings 0.4.9 sound-settings buttons, and hides Sable 2.0.6's Sub-Level Settings button.
+Client-side compatibility addon for Swivel, Interactic Renewed, Spatial GUI, Veil, Dynamic Surroundings, Sable, Diegesis, Deck the Fir and EMF.
+Keeps the third-person Orbit Camera crosshair off Spatial GUI screens, makes Interactic Renewed item targeting follow Swivel's orbit-camera aim, guards Veil 4.3.2 debug-group pops while Spatial GUI renders, hides Dynamic Surroundings 0.4.9 sound-settings buttons and Sable 2.0.6's Sub-Level Settings button, and synchronizes active Diegesis player-body animations with EMF's custom player-model animations.
 '''
 
 [[dependencies.modcompat]]
@@ -65,6 +65,27 @@ side = "CLIENT"
 modId = "sable"
 type = "optional"
 versionRange = "[2.0.6,2.0.7)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.modcompat]]
+modId = "diegesis"
+type = "optional"
+versionRange = "[1.0.0-beta.27,1.0.0-beta.28)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.modcompat]]
+modId = "deck_the_fir"
+type = "optional"
+versionRange = "[1.0.0,1.0.1)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.modcompat]]
+modId = "entity_model_features"
+type = "optional"
+versionRange = "[0,)"
 ordering = "AFTER"
 side = "CLIENT"
 
