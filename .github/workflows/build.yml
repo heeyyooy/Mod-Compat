@@ -20,6 +20,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Inspect Swivel 1.2.0 bytecode
+        shell: pwsh
+        run: ./gradlew.bat inspectSwivel
+
       - name: Build mod
         shell: pwsh
         run: ./gradlew.bat clean build
