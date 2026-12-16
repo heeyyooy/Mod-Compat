@@ -5,7 +5,7 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 ## Integrations
 
 - **Swivel + Spatial GUI** — hides the Orbit Camera crosshair in 3D interfaces.
-- **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — temporarily disables Orbit Camera and keeps the player inventory in vanilla 2D while riding a flying FAUNA mount.
+- **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — temporarily disables Orbit Camera and keeps the player inventory in vanilla 2D whenever riding a FAUNA mount.
 - **Swivel + Interactic Renewed** — fixes aiming and one-click pickup of dropped items with Orbit Camera.
 - **Veil 4.3.2 + Spatial GUI** — guards against unmatched OpenGL debug-group pops during 3D screen rendering.
 - **Dynamic Surroundings 0.4.9** — hides the `Configure Sounds` and `Attributions` buttons from the vanilla Music & Sounds settings screen without disabling the mod or changing its sound features.
@@ -14,9 +14,9 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 
 ### Book of Dragons / FAUNA Engine flight compatibility
 
-Whenever the local player is riding a Book of Dragons / FAUNA Engine `FaunaBase` mount — both while standing on the ground and while flying — Mod Compat makes Swivel's runtime camera-active check return false. This temporarily bypasses Orbit Camera without changing Swivel's saved settings. Normal Swivel behavior returns immediately after the player dismounts.
+Whenever the local player is riding a Book of Dragons / FAUNA Engine `FaunaBase` mount — both while standing on the ground and while flying — Mod Compat forces Swivel's internal `SwivelRuntime.wanted(Minecraft)` check to return false. Swivel's own `updateState()` then deactivates its `OrbitCamera` instance. The saved `SwivelConfig.enabled` setting is not changed; after dismount, the original setting takes effect again and Orbit Camera can reactivate normally.
 
-While the player is mounted, Spatial GUI is prevented from hooking `InventoryScreen` and `CreativeModeInventoryScreen`. The player inventory therefore remains available as the normal 2D Minecraft screen. Other Spatial GUI screens and container screens are left unchanged. Both dragon mods are optional; Mod Compat identifies FAUNA mounts by their class hierarchy without linking against FAUNA classes at compile time. A mount/dismount diagnostic is written to `latest.log` when this integration is reached.
+While the player is mounted, Spatial GUI is prevented from hooking `InventoryScreen` and `CreativeModeInventoryScreen`. The player inventory therefore remains available as the normal 2D Minecraft screen. Other Spatial GUI screens and container screens are left unchanged. Both dragon mods are optional; Mod Compat identifies FAUNA mounts by their class hierarchy without linking against FAUNA classes at compile time. Mount/dismount and successful Swivel suppression diagnostics are written to `latest.log`.
 
 ### Veil / Spatial GUI workaround
 
@@ -64,7 +64,7 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 
 ## Installation
 
-Place Mod-Compat-NeoForge-1.21.1-1.0.2.jar in your client's mods folder. Install only the original mods whose integrations you need.
+Place Mod-Compat-NeoForge-1.21.1-1.0.3.jar in your client's mods folder. Install only the original mods whose integrations you need.
 
 ## Build
 
@@ -76,7 +76,7 @@ Requires **Java 21**. Open **PowerShell** in the repository root (the directory 
 
 On the first run, the self-bootstrapping batch launcher downloads Gradle 9.2.1. The same PowerShell command is used by the Windows GitHub Actions build.
 
-Output: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.2.jar`
+Output: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.3.jar`
 
 ## License
 
@@ -91,7 +91,7 @@ MIT.
 ## Интеграции
 
 - **Swivel + Spatial GUI** — скрывает прицел Orbit Camera в 3D-интерфейсах.
-- **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — временно отключает Orbit Camera и 3D-отображение инвентаря во время полёта на драконе.
+- **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — временно отключает Orbit Camera и 3D-отображение инвентаря при езде на драконе, как на земле, так и в полёте.
 - **Swivel + Interactic Renewed** — исправляет наведение и подбор выброшенных предметов одним нажатием ПКМ при использовании Orbit Camera.
 - **Veil 4.3.2 + Spatial GUI** — защищает стек OpenGL debug-групп от лишнего pop во время отрисовки 3D-интерфейса.
 - **Dynamic Surroundings 0.4.9** — скрывает кнопки `Configure Sounds` и `Attributions` в меню «Музыка и звуки», не отключая сам мод и его звуковые функции.
@@ -100,9 +100,9 @@ MIT.
 
 ### Совместимость Book of Dragons / FAUNA Engine во время полёта
 
-Когда игрок сидит верхом на существе Book of Dragons / FAUNA Engine — как на земле, так и во время полёта — Mod Compat временно отключает активное состояние камеры Swivel Orbit Camera. Настройки Swivel не изменяются. Обычная работа камеры автоматически восстанавливается после схода с дракона.
+Когда игрок сидит верхом на существе Book of Dragons / FAUNA Engine — как на земле, так и во время полёта — Mod Compat принудительно возвращает `false` из внутренней проверки Swivel `SwivelRuntime.wanted(Minecraft)`. После этого собственный метод `updateState()` в Swivel деактивирует экземпляр `OrbitCamera`. Сохранённая настройка `SwivelConfig.enabled` не меняется. После схода с дракона исходная настройка снова начинает действовать, и Orbit Camera автоматически может включиться.
 
-Пока игрок верхом, Spatial GUI не перехватывает экраны `InventoryScreen` и `CreativeModeInventoryScreen`. Инвентарь игрока остаётся доступен в стандартном двумерном интерфейсе Minecraft. Остальные экраны Spatial GUI и интерфейсы контейнеров не затрагиваются. Book of Dragons и FAUNA Engine остаются необязательными зависимостями: Mod Compat определяет езду по иерархии классов FAUNA, без прямой зависимости от её API. При обнаружении посадки и схода диагностическая запись появляется в `latest.log`.
+Пока игрок верхом, Spatial GUI не перехватывает экраны `InventoryScreen` и `CreativeModeInventoryScreen`. Инвентарь игрока остаётся доступен в стандартном двумерном интерфейсе Minecraft. Остальные экраны Spatial GUI и интерфейсы контейнеров не затрагиваются. Book of Dragons и FAUNA Engine остаются необязательными зависимостями: Mod Compat определяет езду по иерархии классов FAUNA, без прямой зависимости от её API. Посадка, сход и срабатывание перехвата Swivel записываются в `latest.log`.
 
 ### Обходной путь для Veil / Spatial GUI
 
@@ -150,7 +150,7 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 
 ## Установка
 
-Помести Mod-Compat-NeoForge-1.21.1-1.0.2.jar в папку mods клиента. Устанавливай только те исходные моды, интеграции с которыми тебе нужны.
+Помести Mod-Compat-NeoForge-1.21.1-1.0.3.jar в папку mods клиента. Устанавливай только те исходные моды, интеграции с которыми тебе нужны.
 
 ## Сборка
 
@@ -162,7 +162,7 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 
 При первом запуске самонастраивающийся BAT-файл автоматически скачает Gradle 9.2.1. Та же команда PowerShell используется для сборки в GitHub Actions на Windows.
 
-Готовый файл: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.2.jar`
+Готовый файл: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.3.jar`
 
 ## Лицензия
 

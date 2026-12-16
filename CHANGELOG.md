@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3
+
+- Fix Swivel 1.2.0 Orbit Camera suppression at its actual activation gate: force `SwivelRuntime.wanted(Minecraft)` to return false while the local player rides a FAUNA mount. Swivel's `updateState()` then deactivates its `OrbitCamera` instance.
+- Preserve the user's saved `SwivelConfig.enabled` setting. Orbit Camera resumes according to that setting after dismount.
+- Keep the existing Spatial GUI player-inventory 2D workaround unchanged.
+
+
 ## 1.0.2
 
 - Apply the Book of Dragons / FAUNA Engine compatibility whenever the local player is riding a `FaunaBase` mount, not only while `isFlying()` is true. Orbit Camera is bypassed and the player inventory stays in vanilla 2D both while mounted on the ground and during flight.
