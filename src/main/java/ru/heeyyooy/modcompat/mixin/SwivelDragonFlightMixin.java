@@ -20,6 +20,7 @@ public abstract class SwivelDragonFlightMixin {
     @Unique
     private static boolean modcompat$loggedSuppression;
 
+    @Unique
     private static final Logger LOGGER = LogUtils.getLogger();
 
     @Inject(method = "active", at = @At("RETURN"), cancellable = true, remap = false)

@@ -23,6 +23,7 @@ public abstract class SpatialGuiDragonInventoryMixin {
     @Unique
     private static boolean modcompat$loggedInventorySuppression;
 
+    @Unique
     private static final Logger LOGGER = LogUtils.getLogger();
 
     @Inject(method = "shouldHookScreen", at = @At("HEAD"), cancellable = true, remap = false)
