@@ -5,6 +5,9 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import ru.heeyyooy.modcompat.compat.DragonFlightState;
 import org.slf4j.Logger;
 
 @Mod(value = ModCompat.MOD_ID, dist = Dist.CLIENT)
@@ -19,5 +22,10 @@ public final class ModCompat {
                 ModList.get().isLoaded("spatial_gui"),
                 ModList.get().isLoaded("bookofdragons"),
                 ModList.get().isLoaded("faunaengine"));
+
+        // Poll independently of the mixins so mount detection is visible in latest.log
+        // even if another mod changes or bypasses one of the camera/screen hooks.
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) ->
+                DragonFlightState.isRidingDragon());
     }
 }
