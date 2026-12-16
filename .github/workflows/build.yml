@@ -22,7 +22,29 @@ jobs:
           java-version: "21"
       - name: Inspect Swivel 1.2.0 bytecode
         shell: pwsh
-        run: ./gradlew.bat inspectSwivel
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $jar = Join-Path $env:RUNNER_TEMP 'swivel-neoforge-1.2.0-mc1.21-1.21.1.jar'
+          $url = 'https://edge.forgecdn.net/files/9146/471/swivel-neoforge-1.2.0%2Bmc1.21-1.21.1.jar'
+          Invoke-WebRequest -Uri $url -OutFile $jar
+          if ((Get-Item -LiteralPath $jar).Length -lt 10000) { throw 'Downloaded Swivel file is unexpectedly small.' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($jar)
+          try {
+            $classes = @($zip.Entries | Where-Object { $_.FullName -like 'dev/swivel/*.class' -or $_.FullName -like 'dev/swivel/*/*.class' -or $_.FullName -like 'dev/swivel/*/*/*.class' } | ForEach-Object { $_.FullName.Substring(0, $_.FullName.Length - 6).Replace('/', '.') } | Sort-Object -Unique)
+          } finally {
+            $zip.Dispose()
+          }
+          Write-Host "=== SWIVEL CLASSES ($($classes.Count)) ==="
+          $classes | ForEach-Object { Write-Host "CLASS $_" }
+          $targets = @($classes | Where-Object { $_ -match '(Runtime|Camera|Client|Mixin|Config|Mouse|Input|Handler)' })
+          if ($targets.Count -eq 0) { $targets = $classes }
+          $javap = Join-Path $env:JAVA_HOME 'bin/javap.exe'
+          foreach ($class in $targets) {
+            Write-Host "=== JAVAP $class ==="
+            & $javap -p -c -s -classpath $jar $class
+            if ($LASTEXITCODE -ne 0) { throw "javap failed for $class" }
+          }
 
       - name: Build mod
         shell: pwsh
