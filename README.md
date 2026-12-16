@@ -51,8 +51,6 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 - Spatial GUI: 1.12.0-hotfix+1.21.1
 - Book of Dragons: 1.4.2 (NeoForge 1.21.1)
 - FAUNA Engine: 1.3 (NeoForge 1.21.1)
-- Book of Dragons: 1.4.2 (NeoForge 1.21.1)
-- FAUNA Engine: 1.3 (NeoForge 1.21.1)
 - Veil: 4.3.2 (also bundled inside Sable 2.0.6)
 - Dynamic Surroundings: 0.4.9 (NeoForge)
 - Sable: 2.0.6 (NeoForge)
@@ -137,6 +135,8 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 - Swivel: 1.2.0+mc1.21-1.21.1
 - Interactic Renewed: 0.2.3+1.21.1
 - Spatial GUI: 1.12.0-hotfix+1.21.1
+- Book of Dragons: 1.4.2 (NeoForge 1.21.1)
+- FAUNA Engine: 1.3 (NeoForge 1.21.1)
 - Veil: 4.3.2 (также поставляется внутри Sable 2.0.6)
 - Dynamic Surroundings: 0.4.9 (NeoForge)
 - Sable: 2.0.6 (NeoForge)
