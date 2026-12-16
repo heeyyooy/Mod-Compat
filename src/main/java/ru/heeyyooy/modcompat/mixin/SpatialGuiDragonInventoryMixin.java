@@ -22,7 +22,7 @@ public abstract class SpatialGuiDragonInventoryMixin {
             Screen screen,
             CallbackInfoReturnable<Boolean> cir) {
         if ((screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen)
-                && DragonFlightState.isRidingFlyingDragon()) {
+                && DragonFlightState.isRidingDragon()) {
             cir.setReturnValue(false);
         }
     }

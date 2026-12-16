@@ -17,7 +17,7 @@ public abstract class SwivelDragonFlightMixin {
     @Inject(method = "active", at = @At("RETURN"), cancellable = true, remap = false)
     private static void modcompat$disableOrbitCameraDuringDragonFlight(
             CallbackInfoReturnable<Boolean> cir) {
-        if (DragonFlightState.isRidingFlyingDragon()) {
+        if (DragonFlightState.isRidingDragon()) {
             cir.setReturnValue(false);
         }
     }
