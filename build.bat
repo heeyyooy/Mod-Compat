@@ -6,4 +6,4 @@ if errorlevel 1 exit /b %ERRORLEVEL%
 
 echo.
 echo Build completed successfully.
-echo JAR: build\libs\Mod-Compat-NeoForge-1.21.1-1.0.1.jar
+echo JAR: build\libs\Mod-Compat-NeoForge-1.21.1-1.0.2.jar

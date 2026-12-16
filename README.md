@@ -14,9 +14,9 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 
 ### Book of Dragons / FAUNA Engine flight compatibility
 
-While the local player is riding a Book of Dragons / FAUNA Engine mount and FAUNA reports `FaunaBase.isFlying() == true`, Mod Compat makes Swivel's runtime camera-active check return false. This temporarily bypasses Orbit Camera without changing Swivel's saved settings. Normal Swivel behavior returns as soon as the mount is no longer flying or the player dismounts.
+Whenever the local player is riding a Book of Dragons / FAUNA Engine `FaunaBase` mount — both while standing on the ground and while flying — Mod Compat makes Swivel's runtime camera-active check return false. This temporarily bypasses Orbit Camera without changing Swivel's saved settings. Normal Swivel behavior returns immediately after the player dismounts.
 
-During the same flight state, Spatial GUI is prevented from hooking `InventoryScreen` and `CreativeModeInventoryScreen`. The player inventory therefore remains available as the normal 2D Minecraft screen. Other Spatial GUI screens and container screens are left unchanged. Both dragon mods are optional; Mod Compat resolves the FAUNA flight API reflectively rather than requiring it at compile time.
+While the player is mounted, Spatial GUI is prevented from hooking `InventoryScreen` and `CreativeModeInventoryScreen`. The player inventory therefore remains available as the normal 2D Minecraft screen. Other Spatial GUI screens and container screens are left unchanged. Both dragon mods are optional; Mod Compat identifies FAUNA mounts by their class hierarchy without linking against FAUNA classes at compile time. A mount/dismount diagnostic is written to `latest.log` when this integration is reached.
 
 ### Veil / Spatial GUI workaround
 
@@ -64,7 +64,7 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 
 ## Installation
 
-Place Mod-Compat-NeoForge-1.21.1-1.0.1.jar in your client's mods folder. Install only the original mods whose integrations you need.
+Place Mod-Compat-NeoForge-1.21.1-1.0.2.jar in your client's mods folder. Install only the original mods whose integrations you need.
 
 ## Build
 
@@ -76,7 +76,7 @@ Requires **Java 21**. Open **PowerShell** in the repository root (the directory 
 
 On the first run, the self-bootstrapping batch launcher downloads Gradle 9.2.1. The same PowerShell command is used by the Windows GitHub Actions build.
 
-Output: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.1.jar`
+Output: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.2.jar`
 
 ## License
 
@@ -100,9 +100,9 @@ MIT.
 
 ### Совместимость Book of Dragons / FAUNA Engine во время полёта
 
-Когда игрок едет верхом на существе Book of Dragons / FAUNA Engine и FAUNA сообщает `FaunaBase.isFlying() == true`, Mod Compat временно отключает активное состояние камеры Swivel Orbit Camera. Настройки Swivel не изменяются. После завершения полёта или схода с существа обычная работа камеры автоматически восстанавливается.
+Когда игрок сидит верхом на существе Book of Dragons / FAUNA Engine — как на земле, так и во время полёта — Mod Compat временно отключает активное состояние камеры Swivel Orbit Camera. Настройки Swivel не изменяются. Обычная работа камеры автоматически восстанавливается после схода с дракона.
 
-В этом же состоянии Spatial GUI не перехватывает экраны `InventoryScreen` и `CreativeModeInventoryScreen`. Инвентарь игрока остаётся доступен в стандартном двумерном интерфейсе Minecraft. Остальные экраны Spatial GUI и интерфейсы контейнеров не затрагиваются. Book of Dragons и FAUNA Engine остаются необязательными зависимостями: Mod Compat обращается к API полёта FAUNA через reflection.
+Пока игрок верхом, Spatial GUI не перехватывает экраны `InventoryScreen` и `CreativeModeInventoryScreen`. Инвентарь игрока остаётся доступен в стандартном двумерном интерфейсе Minecraft. Остальные экраны Spatial GUI и интерфейсы контейнеров не затрагиваются. Book of Dragons и FAUNA Engine остаются необязательными зависимостями: Mod Compat определяет езду по иерархии классов FAUNA, без прямой зависимости от её API. При обнаружении посадки и схода диагностическая запись появляется в `latest.log`.
 
 ### Обходной путь для Veil / Spatial GUI
 
@@ -150,7 +150,7 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 
 ## Установка
 
-Помести Mod-Compat-NeoForge-1.21.1-1.0.1.jar в папку mods клиента. Устанавливай только те исходные моды, интеграции с которыми тебе нужны.
+Помести Mod-Compat-NeoForge-1.21.1-1.0.2.jar в папку mods клиента. Устанавливай только те исходные моды, интеграции с которыми тебе нужны.
 
 ## Сборка
 
@@ -162,7 +162,7 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 
 При первом запуске самонастраивающийся BAT-файл автоматически скачает Gradle 9.2.1. Та же команда PowerShell используется для сборки в GitHub Actions на Windows.
 
-Готовый файл: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.1.jar`
+Готовый файл: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.2.jar`
 
 ## Лицензия
 

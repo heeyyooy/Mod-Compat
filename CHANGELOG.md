@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2
+
+- Apply the Book of Dragons / FAUNA Engine compatibility whenever the local player is riding a `FaunaBase` mount, not only while `isFlying()` is true. Orbit Camera is bypassed and the player inventory stays in vanilla 2D both while mounted on the ground and during flight.
+- Detect FAUNA mounts by walking the vehicle's superclass chain, avoiding reflective method invocation and tolerating subclasses.
+- Log when the local player mounts or dismounts a detected FAUNA entity so the runtime compatibility path can be verified in `latest.log`.
+
+
 ## 1.0.1
 
 - Temporarily suppress Swivel's active Orbit Camera state while the local player is riding a flying Book of Dragons / FAUNA Engine mount. The saved Swivel setting is not changed, and normal camera behavior resumes when flight ends or the player dismounts.
