@@ -3,7 +3,6 @@ package ru.heeyyooy.modcompat.compat;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
-import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
 
 /**
@@ -29,12 +28,6 @@ public final class DragonFlightState {
      * @return true while the local player is riding a FAUNA base entity, whether grounded or flying
      */
     public static boolean isRidingDragon() {
-        ModList mods = ModList.get();
-        if (!mods.isLoaded("bookofdragons") || !mods.isLoaded("faunaengine")) {
-            updateTrackedVehicle(null);
-            return false;
-        }
-
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) {
             updateTrackedVehicle(null);
