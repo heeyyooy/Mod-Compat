@@ -5,11 +5,18 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 ## Integrations
 
 - **Swivel + Spatial GUI** — hides the Orbit Camera crosshair in 3D interfaces.
+- **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — temporarily disables Orbit Camera and keeps the player inventory in vanilla 2D while riding a flying FAUNA mount.
 - **Swivel + Interactic Renewed** — fixes aiming and one-click pickup of dropped items with Orbit Camera.
 - **Veil 4.3.2 + Spatial GUI** — guards against unmatched OpenGL debug-group pops during 3D screen rendering.
 - **Dynamic Surroundings 0.4.9** — hides the `Configure Sounds` and `Attributions` buttons from the vanilla Music & Sounds settings screen without disabling the mod or changing its sound features.
 - **Sable 2.0.6** — hides the `Sub-Level Settings...` button from the vanilla Options screen without disabling Sable or its sub-level functionality.
 - **Diegesis + Deck the Fir + Hands-On + EMF** — keeps EMF player models and textures while coordinating per-player CEM animations with active Diegesis body poses.
+
+### Book of Dragons / FAUNA Engine flight compatibility
+
+While the local player is riding a Book of Dragons / FAUNA Engine mount and FAUNA reports `FaunaBase.isFlying() == true`, Mod Compat makes Swivel's runtime camera-active check return false. This temporarily bypasses Orbit Camera without changing Swivel's saved settings. Normal Swivel behavior returns as soon as the mount is no longer flying or the player dismounts.
+
+During the same flight state, Spatial GUI is prevented from hooking `InventoryScreen` and `CreativeModeInventoryScreen`. The player inventory therefore remains available as the normal 2D Minecraft screen. Other Spatial GUI screens and container screens are left unchanged. Both dragon mods are optional; Mod Compat resolves the FAUNA flight API reflectively rather than requiring it at compile time.
 
 ### Veil / Spatial GUI workaround
 
@@ -42,6 +49,10 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 - Swivel: 1.2.0+mc1.21-1.21.1
 - Interactic Renewed: 0.2.3+1.21.1
 - Spatial GUI: 1.12.0-hotfix+1.21.1
+- Book of Dragons: 1.4.2 (NeoForge 1.21.1)
+- FAUNA Engine: 1.3 (NeoForge 1.21.1)
+- Book of Dragons: 1.4.2 (NeoForge 1.21.1)
+- FAUNA Engine: 1.3 (NeoForge 1.21.1)
 - Veil: 4.3.2 (also bundled inside Sable 2.0.6)
 - Dynamic Surroundings: 0.4.9 (NeoForge)
 - Sable: 2.0.6 (NeoForge)
@@ -55,7 +66,7 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 
 ## Installation
 
-Place Mod-Compat-NeoForge-1.21.1-1.0.0.jar in your client's mods folder. Install only the original mods whose integrations you need.
+Place Mod-Compat-NeoForge-1.21.1-1.0.1.jar in your client's mods folder. Install only the original mods whose integrations you need.
 
 ## Build
 
@@ -67,7 +78,7 @@ Requires **Java 21**. Open **PowerShell** in the repository root (the directory 
 
 On the first run, the self-bootstrapping batch launcher downloads Gradle 9.2.1. The same PowerShell command is used by the Windows GitHub Actions build.
 
-Output: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.0.jar`
+Output: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.1.jar`
 
 ## License
 
@@ -82,11 +93,18 @@ MIT.
 ## Интеграции
 
 - **Swivel + Spatial GUI** — скрывает прицел Orbit Camera в 3D-интерфейсах.
+- **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — временно отключает Orbit Camera и 3D-отображение инвентаря во время полёта на драконе.
 - **Swivel + Interactic Renewed** — исправляет наведение и подбор выброшенных предметов одним нажатием ПКМ при использовании Orbit Camera.
 - **Veil 4.3.2 + Spatial GUI** — защищает стек OpenGL debug-групп от лишнего pop во время отрисовки 3D-интерфейса.
 - **Dynamic Surroundings 0.4.9** — скрывает кнопки `Configure Sounds` и `Attributions` в меню «Музыка и звуки», не отключая сам мод и его звуковые функции.
 - **Sable 2.0.6** — скрывает кнопку `Sub-Level Settings...` в главном меню настроек, не отключая Sable и функциональность подуровней.
 - **Diegesis + Deck the Fir + Hands-On + EMF** — сохраняет модели и текстуры игроков EMF и синхронизирует CEM-анимации с активными позами тела Diegesis.
+
+### Совместимость Book of Dragons / FAUNA Engine во время полёта
+
+Когда игрок едет верхом на существе Book of Dragons / FAUNA Engine и FAUNA сообщает `FaunaBase.isFlying() == true`, Mod Compat временно отключает активное состояние камеры Swivel Orbit Camera. Настройки Swivel не изменяются. После завершения полёта или схода с существа обычная работа камеры автоматически восстанавливается.
+
+В этом же состоянии Spatial GUI не перехватывает экраны `InventoryScreen` и `CreativeModeInventoryScreen`. Инвентарь игрока остаётся доступен в стандартном двумерном интерфейсе Minecraft. Остальные экраны Spatial GUI и интерфейсы контейнеров не затрагиваются. Book of Dragons и FAUNA Engine остаются необязательными зависимостями: Mod Compat обращается к API полёта FAUNA через reflection.
 
 ### Обходной путь для Veil / Spatial GUI
 
@@ -132,7 +150,7 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 
 ## Установка
 
-Помести Mod-Compat-NeoForge-1.21.1-1.0.0.jar в папку mods клиента. Устанавливай только те исходные моды, интеграции с которыми тебе нужны.
+Помести Mod-Compat-NeoForge-1.21.1-1.0.1.jar в папку mods клиента. Устанавливай только те исходные моды, интеграции с которыми тебе нужны.
 
 ## Сборка
 
@@ -144,7 +162,7 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 
 При первом запуске самонастраивающийся BAT-файл автоматически скачает Gradle 9.2.1. Та же команда PowerShell используется для сборки в GitHub Actions на Windows.
 
-Готовый файл: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.0.jar`
+Готовый файл: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.1.jar`
 
 ## Лицензия
 

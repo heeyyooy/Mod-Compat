@@ -8,8 +8,8 @@ version = "${version}"
 displayName = "${mod_name}"
 authors = "heeyyooy"
 description = '''
-Client-side compatibility addon for Swivel, Interactic Renewed, Spatial GUI, Veil, Dynamic Surroundings, Sable, Diegesis, Deck the Fir, Hands-On Furniture, Hands-On Delight and EMF.
-Keeps the third-person Orbit Camera crosshair off Spatial GUI screens, makes Interactic Renewed item targeting follow Swivel's orbit-camera aim, guards Veil 4.3.2 debug-group pops while Spatial GUI renders, hides Dynamic Surroundings 0.4.9 sound-settings buttons and Sable 2.0.6's Sub-Level Settings button, and synchronizes visible Diegesis player-body animations with EMF's per-player CEM animations. With Deck the Fir and the required EMF animation API present, Diegesis station puppets retain control of the player pose while EMF continues to provide the custom player model and texture.
+Client-side compatibility addon for Swivel, Interactic Renewed, Spatial GUI, Book of Dragons, FAUNA Engine, Veil, Dynamic Surroundings, Sable, Diegesis, Deck the Fir, Hands-On Furniture, Hands-On Delight and EMF.
+Temporarily suppresses Swivel's Orbit Camera and Spatial GUI's player-inventory 3D screen while riding a flying Book of Dragons / FAUNA Engine mount, without changing saved camera settings or disabling other Spatial GUI screens. Also keeps the third-person Orbit Camera crosshair off Spatial GUI screens, makes Interactic Renewed item targeting follow Swivel's orbit-camera aim, guards Veil 4.3.2 debug-group pops while Spatial GUI renders, hides Dynamic Surroundings 0.4.9 sound-settings buttons and Sable 2.0.6's Sub-Level Settings button, and synchronizes visible Diegesis player-body animations with EMF's per-player CEM animations. With Deck the Fir and the required EMF animation API present, Diegesis station puppets retain control of the player pose while EMF continues to provide the custom player model and texture.
 '''
 
 [[dependencies.modcompat]]
@@ -44,6 +44,20 @@ side = "CLIENT"
 modId = "spatial_gui"
 type = "optional"
 versionRange = "[0,)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.modcompat]]
+modId = "bookofdragons"
+type = "optional"
+versionRange = "[1.4.2,)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.modcompat]]
+modId = "faunaengine"
+type = "optional"
+versionRange = "[1.3,)"
 ordering = "AFTER"
 side = "CLIENT"
 

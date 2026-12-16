@@ -11,7 +11,9 @@
     "InteracticSwivelRaycastMixin",
     "SableSubLevelSettingsButtonMixin",
     "SwivelSpatialGuiCrosshairMixin",
-    "VeilDebugGroupStackMixin"
+    "VeilDebugGroupStackMixin",
+    "SpatialGuiDragonInventoryMixin",
+    "SwivelDragonFlightMixin"
   ],
   "injectors": {
     "defaultRequire": 1
