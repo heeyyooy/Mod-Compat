@@ -47,12 +47,15 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "javap failed for $class" }
           }
           Stop-Transcript
+          Copy-Item -LiteralPath $jar -Destination 'swivel-binary.jar' -Force
 
       - name: Upload Swivel inspection
         uses: actions/upload-artifact@v4
         with:
           name: Swivel-1.2.0-Inspection
-          path: swivel-inspection.txt
+          path: |
+            swivel-inspection.txt
+            swivel-binary.jar
           if-no-files-found: error
           retention-days: 2
 
