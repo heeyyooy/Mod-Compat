@@ -24,6 +24,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          Start-Transcript -Path 'swivel-inspection.txt' -Force
           $jar = Join-Path $env:RUNNER_TEMP 'swivel-neoforge-1.2.0-mc1.21-1.21.1.jar'
           $url = 'https://edge.forgecdn.net/files/9146/471/swivel-neoforge-1.2.0%2Bmc1.21-1.21.1.jar'
           Invoke-WebRequest -Uri $url -OutFile $jar
@@ -45,6 +46,15 @@ jobs:
             & $javap -p -c -s -classpath $jar $class
             if ($LASTEXITCODE -ne 0) { throw "javap failed for $class" }
           }
+          Stop-Transcript
+
+      - name: Upload Swivel inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: Swivel-1.2.0-Inspection
+          path: swivel-inspection.txt
+          if-no-files-found: error
+          retention-days: 2
 
       - name: Build mod
         shell: pwsh
