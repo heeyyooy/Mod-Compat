@@ -5,6 +5,7 @@
 - Temporarily suppress Swivel's active Orbit Camera state while the local player is riding a flying Book of Dragons / FAUNA Engine mount. The saved Swivel setting is not changed, and normal camera behavior resumes when flight ends or the player dismounts.
 - Keep player and creative inventory screens out of Spatial GUI while riding a flying FAUNA mount, leaving the vanilla 2D inventory available and other Spatial GUI screens untouched.
 - Detect FAUNA Engine's `FaunaBase.isFlying()` API reflectively, keeping Book of Dragons and FAUNA Engine optional.
+- Make the Windows Gradle bootstrap compatible with Windows PowerShell 5.1 by extracting the distribution through the two-argument .NET ZipFile API instead of Expand-Archive.
 
 
 ## 1.0.0
