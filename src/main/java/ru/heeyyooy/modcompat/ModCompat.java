@@ -16,8 +16,9 @@ public final class ModCompat {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     public ModCompat(IEventBus modEventBus) {
-        LOGGER.info("[Mod Compat] Loaded. Swivel: {}, Interactic: {}, Punchy: {}, Spatial GUI: {}, Book of Dragons: {}, FAUNA Engine: {}",
+        LOGGER.info("[Mod Compat] Loaded. Swivel: {}, Spell Engine: {}, Interactic: {}, Punchy: {}, Spatial GUI: {}, Book of Dragons: {}, FAUNA Engine: {}",
                 ModList.get().isLoaded("swivel"),
+                ModList.get().isLoaded("spell_engine"),
                 ModList.get().isLoaded("interactic"),
                 ModList.get().isLoaded("punchy"),
                 ModList.get().isLoaded("spatial_gui"),
