@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.7
+
+- Add optional Swivel 1.2.0 + Spell Engine 1.10.x compatibility for RPG Series spell casting. When Orbit Camera is active, Spell Engine's cast controller temporarily uses Swivel's camera aim while resolving spell targets, sends the player's aimed rotation before the cast request, and keeps the player facing that direction afterward.
+- Keep Spell Engine and Swivel optional. The compatibility hook targets the shared Spell Engine cast controller, so it covers RPG Series content mods without linking against individual class mods.
+
+# Changelog
+
 ## 1.0.6
 
 - Replace the Punchy pickup callback from `PunchyApi.attack(true, false)` with `PunchyApi.use(true)`. A successful Interactic pickup now asks Punchy! to play the normal main-hand use/interaction animation, matching a right-click interaction such as pressing a button, instead of a combat swing.
