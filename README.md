@@ -155,6 +155,7 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 - Minecraft: 1.21.1
 - NeoForge: 21.1.x
 - Swivel: 1.2.0+mc1.21-1.21.1
+- Spell Engine: 1.10.x (NeoForge 1.21.1; RPG Series)
 - Interactic Renewed: 0.2.3+1.21.1
 - Punchy!: 3.2b (NeoForge 1.21.1)
 - Spatial GUI: 1.13.2+1.21.1 (NeoForge)
