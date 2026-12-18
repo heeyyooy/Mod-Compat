@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5
+
+- Add Interactic Renewed 0.2.3+1.21.1 + Punchy! 3.2b compatibility. When the client receives the server-confirmed item-pickup packet for the local player, call Punchy's public `PunchyApi.attack(true, false)` so the currently held item's normal Punchy main-hand swing animation plays. This covers successful Interactic right-click pickups and automatic pickups, and does not animate failed pickup attempts or pickups by other players.
+- Keep Punchy optional and access its API reflectively, so Mod Compat still loads normally without Punchy installed.
+
+
 ## 1.0.4
 
 - Replace the inventory-only Spatial GUI workaround with one global screen policy: while the local player rides a FAUNA / Book of Dragons mount, `SpatialGUIClient.shouldHookScreen` returns false for every screen, including EMI, QuestLog and third-party interfaces.

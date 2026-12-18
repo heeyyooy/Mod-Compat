@@ -9,6 +9,7 @@
     "DiegesisOtherAnimationsMixin",
     "InteracticPickupActionMixin",
     "InteracticSwivelRaycastMixin",
+    "InteracticPunchyPickupMixin",
     "SableSubLevelSettingsButtonMixin",
     "SwivelSpatialGuiCrosshairMixin",
     "VeilDebugGroupStackMixin",

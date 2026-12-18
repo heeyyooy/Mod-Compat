@@ -7,6 +7,7 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 - **Swivel + Spatial GUI** — hides the Orbit Camera crosshair in 3D interfaces.
 - **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — disables Orbit Camera and bypasses Spatial GUI for every screen while riding a FAUNA mount. Inventories, EMI recipe pages, QuestLog and other mod screens all stay in normal 2D.
 - **Swivel + Interactic Renewed** — fixes aiming and one-click pickup of dropped items with Orbit Camera.
+- **Interactic Renewed 0.2.3 + Punchy! 3.2b** — plays Punchy's normal first-person main-hand swing animation after the server confirms an item pickup, including Interactic right-click pickup and automatic pickup.
 - **Veil 4.3.2 + Spatial GUI** — guards against unmatched OpenGL debug-group pops during 3D screen rendering.
 - **Dynamic Surroundings 0.4.9** — hides the `Configure Sounds` and `Attributions` buttons from the vanilla Music & Sounds settings screen without disabling the mod or changing its sound features.
 - **Sable 2.0.6** — hides the `Sub-Level Settings...` button from the vanilla Options screen without disabling Sable or its sub-level functionality.
@@ -17,6 +18,10 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 Whenever the local player is riding a Book of Dragons / FAUNA Engine `FaunaBase` mount — both while standing on the ground and while flying — Mod Compat forces Swivel's internal `SwivelRuntime.wanted(Minecraft)` check to return false. Swivel's own `updateState()` then deactivates its `OrbitCamera` instance. The saved `SwivelConfig.enabled` setting is not changed; after dismount, the original setting takes effect again and Orbit Camera can reactivate normally.
 
 While the player is mounted, Spatial GUI is bypassed globally: its screen-hook check returns false for every screen, not just inventories. This keeps vanilla inventories, EMI recipe pages, QuestLog and interfaces from any other mod in the normal 2D GUI. The renderer also lets an already-open screen return to vanilla rendering and suppresses Spatial GUI's close animation while mounted. Spatial GUI's saved settings are not changed; its normal behavior resumes after dismount. Both dragon mods are optional; Mod Compat identifies FAUNA mounts by their class hierarchy without linking against FAUNA classes. Mount/dismount and suppression diagnostics are written to `latest.log`.
+
+### Interactic Renewed / Punchy pickup animation
+
+Interactic handles item pickup through its own server request and a vanilla `swingHand()` call. Punchy records attack-key inputs separately, so that vanilla hand swing alone does not start a Punchy animation. Mod Compat watches Minecraft's server-confirmed item-pickup packet and calls `PunchyApi.attack(true, false)` only when the collector is the local player. The currently held item's normal Punchy main-hand attack clip is therefore played only after a successful pickup; failed attempts and items collected by other players do not trigger it. This also covers automatic pickup while walking over items. Punchy remains optional, and its API is resolved reflectively.
 
 ### Veil / Spatial GUI workaround
 
@@ -48,6 +53,8 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 - NeoForge: 21.1.x
 - Swivel: 1.2.0+mc1.21-1.21.1
 - Interactic Renewed: 0.2.3+1.21.1
+- Punchy!: 3.2b (NeoForge 1.21.1)
+- Punchy!: 3.2b (NeoForge 1.21.1)
 - Spatial GUI: 1.13.2+1.21.1 (NeoForge)
 - Book of Dragons: 1.4.2 (NeoForge 1.21.1)
 - FAUNA Engine: 1.3 (NeoForge 1.21.1)
@@ -64,7 +71,7 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 
 ## Installation
 
-Place Mod-Compat-NeoForge-1.21.1-1.0.4.jar in your client's mods folder. Install only the original mods whose integrations you need.
+Place Mod-Compat-NeoForge-1.21.1-1.0.5.jar in your client's mods folder. Install only the original mods whose integrations you need.
 
 ## Build
 
@@ -76,7 +83,7 @@ Requires **Java 21**. Open **PowerShell** in the repository root (the directory 
 
 On the first run, the self-bootstrapping batch launcher downloads Gradle 9.2.1. The same PowerShell command is used by the Windows GitHub Actions build.
 
-Output: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.4.jar`
+Output: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.5.jar`
 
 ## License
 
@@ -93,6 +100,7 @@ MIT.
 - **Swivel + Spatial GUI** — скрывает прицел Orbit Camera в 3D-интерфейсах.
 - **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — отключает Orbit Camera и полностью исключает Spatial GUI при езде на драконе. Инвентарь, рецепты EMI, QuestLog и любые другие интерфейсы открываются в обычном 2D.
 - **Swivel + Interactic Renewed** — исправляет наведение и подбор выброшенных предметов одним нажатием ПКМ при использовании Orbit Camera.
+- **Interactic Renewed 0.2.3 + Punchy! 3.2b** — запускает штатную анимацию взмаха основной руки Punchy после подтверждённого сервером подбора предмета: как при подборе через ПКМ, так и при автоматическом подборе.
 - **Veil 4.3.2 + Spatial GUI** — защищает стек OpenGL debug-групп от лишнего pop во время отрисовки 3D-интерфейса.
 - **Dynamic Surroundings 0.4.9** — скрывает кнопки `Configure Sounds` и `Attributions` в меню «Музыка и звуки», не отключая сам мод и его звуковые функции.
 - **Sable 2.0.6** — скрывает кнопку `Sub-Level Settings...` в главном меню настроек, не отключая Sable и функциональность подуровней.
@@ -103,6 +111,10 @@ MIT.
 Когда игрок сидит верхом на существе Book of Dragons / FAUNA Engine — как на земле, так и во время полёта — Mod Compat принудительно возвращает `false` из внутренней проверки Swivel `SwivelRuntime.wanted(Minecraft)`. После этого собственный метод `updateState()` в Swivel деактивирует экземпляр `OrbitCamera`. Сохранённая настройка `SwivelConfig.enabled` не меняется. После схода с дракона исходная настройка снова начинает действовать, и Orbit Camera автоматически может включиться.
 
 Пока игрок верхом, Spatial GUI полностью пропускается: проверка перехвата возвращает `false` для любого экрана, а не только для инвентаря. Поэтому ванильный инвентарь, страницы рецептов EMI, QuestLog и интерфейсы любых других модов остаются в стандартном 2D-интерфейсе. Если экран был открыт в 3D до посадки, Spatial GUI возвращает его к обычной отрисовке и отключает анимацию закрытия на время езды. Сохранённые настройки Spatial GUI не меняются; после схода его обычная работа восстанавливается. Book of Dragons и FAUNA Engine остаются необязательными зависимостями: Mod Compat определяет езду по иерархии классов FAUNA, без прямой зависимости от её API. Посадка, сход и срабатывание перехватов записываются в `latest.log`.
+
+### Анимация подбора Interactic Renewed / Punchy
+
+Interactic выполняет подбор через собственный серверный запрос и вызов ванильного `swingHand()`. Punchy отдельно отслеживает нажатие клавиши атаки, поэтому одного ванильного взмаха недостаточно для запуска его анимации. Mod Compat отслеживает пакет подтверждённого сервером подбора и вызывает `PunchyApi.attack(true, false)` только тогда, когда предмет подобрал локальный игрок. В результате воспроизводится обычная анимация атаки Punchy для предмета в основной руке, но только после успешного подбора. Неудачные попытки и подбор предметов другими игроками анимацию не запускают. Исправление также работает при автоматическом подборе во время ходьбы. Punchy остаётся необязательной зависимостью, а его API вызывается через reflection.
 
 ### Обходной путь для Veil / Spatial GUI
 
