@@ -21,7 +21,7 @@ While the player is mounted, Spatial GUI is bypassed globally: its screen-hook c
 
 ### Interactic Renewed / Punchy pickup animation
 
-Interactic handles item pickup through its own server request and a vanilla `swingHand()` call. Punchy records attack-key inputs separately, so that vanilla hand swing alone does not start a Punchy animation. Mod Compat watches Minecraft's server-confirmed item-pickup packet and calls `PunchyApi.use(true)` only when the collector is the local player. Punchy treats this as a main-hand use-key press, so the interaction/use animation plays rather than the attack swing. The currently held item's normal Punchy main-hand use clip is therefore played only after a successful pickup; failed attempts and items collected by other players do not trigger it. This also covers automatic pickup while walking over items. Punchy remains optional, and its API is resolved reflectively.
+Interactic handles item pickup through its own server request and a vanilla `swingHand()` call. That vanilla swing is not the interaction input Punchy uses for its use animation. Mod Compat watches Minecraft's server-confirmed item-pickup packet and calls `PunchyApi.use(true)` only when the collector is the local player. Punchy treats this as a main-hand use-key press, so the interaction/use animation plays rather than the attack swing. The currently held item's normal Punchy main-hand use clip is therefore played only after a successful pickup; failed attempts and items collected by other players do not trigger it. This also covers automatic pickup while walking over items. Punchy remains optional, and its API is resolved reflectively.
 
 ### Veil / Spatial GUI workaround
 
@@ -99,7 +99,7 @@ MIT.
 - **Swivel + Spatial GUI** — скрывает прицел Orbit Camera в 3D-интерфейсах.
 - **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — отключает Orbit Camera и полностью исключает Spatial GUI при езде на драконе. Инвентарь, рецепты EMI, QuestLog и любые другие интерфейсы открываются в обычном 2D.
 - **Swivel + Interactic Renewed** — исправляет наведение и подбор выброшенных предметов одним нажатием ПКМ при использовании Orbit Camera.
-- **Interactic Renewed 0.2.3 + Punchy! 3.2b** — запускает штатную анимацию взмаха основной руки Punchy после подтверждённого сервером подбора предмета: как при подборе через ПКМ, так и при автоматическом подборе.
+- **Interactic Renewed 0.2.3 + Punchy! 3.2b** — запускает штатную анимацию взаимодействия основной рукой Punchy (как при нажатии ПКМ на кнопку) после подтверждённого сервером подбора: как при подборе через ПКМ, так и при автоматическом подборе.
 - **Veil 4.3.2 + Spatial GUI** — защищает стек OpenGL debug-групп от лишнего pop во время отрисовки 3D-интерфейса.
 - **Dynamic Surroundings 0.4.9** — скрывает кнопки `Configure Sounds` и `Attributions` в меню «Музыка и звуки», не отключая сам мод и его звуковые функции.
 - **Sable 2.0.6** — скрывает кнопку `Sub-Level Settings...` в главном меню настроек, не отключая Sable и функциональность подуровней.
