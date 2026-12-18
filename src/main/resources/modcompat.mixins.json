@@ -12,7 +12,8 @@
     "SableSubLevelSettingsButtonMixin",
     "SwivelSpatialGuiCrosshairMixin",
     "VeilDebugGroupStackMixin",
-    "SpatialGuiDragonInventoryMixin",
+    "SpatialGuiDragonRidingMixin",
+    "SpatialGuiDragonRendererMixin",
     "SwivelDragonFlightMixin"
   ],
   "injectors": {

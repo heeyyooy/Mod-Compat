@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4
+
+- Replace the inventory-only Spatial GUI workaround with one global screen policy: while the local player rides a FAUNA / Book of Dragons mount, `SpatialGUIClient.shouldHookScreen` returns false for every screen, including EMI, QuestLog and third-party interfaces.
+- Keep HUD, hotbar and crosshair visible while mounted; allow already-open screens to render in vanilla 2D and suppress Spatial GUI close animations until dismount.
+- Preserve the user's saved Spatial GUI and Swivel settings; normal behavior resumes after dismount.
+
 ## 1.0.3
 
 - Fix Swivel 1.2.0 Orbit Camera suppression at its actual activation gate: force `SwivelRuntime.wanted(Minecraft)` to return false while the local player rides a FAUNA mount. Swivel's `updateState()` then deactivates its `OrbitCamera` instance.

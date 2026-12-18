@@ -66,7 +66,7 @@ public final class DragonFlightState {
 
         trackedVehicle = currentVehicle;
         if (currentVehicle != null) {
-            LOGGER.info("[Mod Compat] FAUNA mount detected: {}. Swivel Orbit Camera and Spatial GUI player inventory 3D are suppressed until dismount.",
+            LOGGER.info("[Mod Compat] FAUNA mount detected: {}. Swivel Orbit Camera and all Spatial GUI screen hooks are suppressed until dismount.",
                     currentVehicle.getClass().getName());
         } else if (previousVehicle != null) {
             LOGGER.info("[Mod Compat] FAUNA mount dismounted. Normal Swivel and Spatial GUI behavior restored.");
