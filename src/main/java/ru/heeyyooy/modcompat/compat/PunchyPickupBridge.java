@@ -6,12 +6,12 @@ import net.neoforged.fml.ModList;
 import java.lang.reflect.Method;
 
 /**
- * Bridges successful Interactic pickups to Punchy's public API without a
- * compile-time dependency on Punchy.
+ * Bridges successful Interactic pickups to Punchy's normal item-use animation
+ * without a compile-time dependency on Punchy.
  */
 public final class PunchyPickupBridge {
     private static volatile boolean lookupComplete;
-    private static Method attackMethod;
+    private static Method useMethod;
 
     private PunchyPickupBridge() {
     }
@@ -26,29 +26,29 @@ public final class PunchyPickupBridge {
             return;
         }
 
-        Method attack = resolveAttackMethod();
-        if (attack == null) {
+        Method use = resolveUseMethod();
+        if (use == null) {
             return;
         }
 
         try {
-            // Punchy treats this as the same main-hand attack input it normally
-            // receives from the attack key; Interactic's custom pickup packet
-            // does not generate that input itself.
-            attack.invoke(null, true, false);
+            // Interactic's custom pickup packet does not produce a normal use-key
+            // input. Tell Punchy that the main-hand use key was pressed so it
+            // plays the same interaction animation as a right-click on a button.
+            use.invoke(null, true);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
             // Both mods are optional; never let a compatibility hook break packet handling.
         }
     }
 
-    private static Method resolveAttackMethod() {
+    private static Method resolveUseMethod() {
         if (lookupComplete) {
-            return attackMethod;
+            return useMethod;
         }
 
         synchronized (PunchyPickupBridge.class) {
             if (lookupComplete) {
-                return attackMethod;
+                return useMethod;
             }
 
             try {
@@ -56,7 +56,7 @@ public final class PunchyPickupBridge {
                         "punchy.api.PunchyApi",
                         false,
                         PunchyPickupBridge.class.getClassLoader());
-                attackMethod = api.getMethod("attack", boolean.class, boolean.class);
+                useMethod = api.getMethod("use", boolean.class);
             } catch (ReflectiveOperationException | LinkageError ignored) {
                 // Older Punchy builds may not expose the v3 input API.
             } finally {
@@ -64,6 +64,6 @@ public final class PunchyPickupBridge {
             }
         }
 
-        return attackMethod;
+        return useMethod;
     }
 }

@@ -7,7 +7,7 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 - **Swivel + Spatial GUI** — hides the Orbit Camera crosshair in 3D interfaces.
 - **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — disables Orbit Camera and bypasses Spatial GUI for every screen while riding a FAUNA mount. Inventories, EMI recipe pages, QuestLog and other mod screens all stay in normal 2D.
 - **Swivel + Interactic Renewed** — fixes aiming and one-click pickup of dropped items with Orbit Camera.
-- **Interactic Renewed 0.2.3 + Punchy! 3.2b** — plays Punchy's normal first-person main-hand swing animation after the server confirms an item pickup, including Interactic right-click pickup and automatic pickup.
+- **Interactic Renewed 0.2.3 + Punchy! 3.2b** — plays Punchy's normal first-person main-hand use/interaction animation after the server confirms an item pickup, including Interactic right-click pickup and automatic pickup.
 - **Veil 4.3.2 + Spatial GUI** — guards against unmatched OpenGL debug-group pops during 3D screen rendering.
 - **Dynamic Surroundings 0.4.9** — hides the `Configure Sounds` and `Attributions` buttons from the vanilla Music & Sounds settings screen without disabling the mod or changing its sound features.
 - **Sable 2.0.6** — hides the `Sub-Level Settings...` button from the vanilla Options screen without disabling Sable or its sub-level functionality.
@@ -21,7 +21,7 @@ While the player is mounted, Spatial GUI is bypassed globally: its screen-hook c
 
 ### Interactic Renewed / Punchy pickup animation
 
-Interactic handles item pickup through its own server request and a vanilla `swingHand()` call. Punchy records attack-key inputs separately, so that vanilla hand swing alone does not start a Punchy animation. Mod Compat watches Minecraft's server-confirmed item-pickup packet and calls `PunchyApi.attack(true, false)` only when the collector is the local player. The currently held item's normal Punchy main-hand attack clip is therefore played only after a successful pickup; failed attempts and items collected by other players do not trigger it. This also covers automatic pickup while walking over items. Punchy remains optional, and its API is resolved reflectively.
+Interactic handles item pickup through its own server request and a vanilla `swingHand()` call. Punchy records attack-key inputs separately, so that vanilla hand swing alone does not start a Punchy animation. Mod Compat watches Minecraft's server-confirmed item-pickup packet and calls `PunchyApi.use(true)` only when the collector is the local player. Punchy treats this as a main-hand use-key press, so the interaction/use animation plays rather than the attack swing. The currently held item's normal Punchy main-hand use clip is therefore played only after a successful pickup; failed attempts and items collected by other players do not trigger it. This also covers automatic pickup while walking over items. Punchy remains optional, and its API is resolved reflectively.
 
 ### Veil / Spatial GUI workaround
 
@@ -70,7 +70,7 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 
 ## Installation
 
-Place Mod-Compat-NeoForge-1.21.1-1.0.5.jar in your client's mods folder. Install only the original mods whose integrations you need.
+Place Mod-Compat-NeoForge-1.21.1-1.0.6.jar in your client's mods folder. Install only the original mods whose integrations you need.
 
 ## Build
 
@@ -82,7 +82,7 @@ Requires **Java 21**. Open **PowerShell** in the repository root (the directory 
 
 On the first run, the self-bootstrapping batch launcher downloads Gradle 9.2.1. The same PowerShell command is used by the Windows GitHub Actions build.
 
-Output: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.5.jar`
+Output: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.6.jar`
 
 ## License
 
@@ -113,7 +113,7 @@ MIT.
 
 ### Анимация подбора Interactic Renewed / Punchy
 
-Interactic выполняет подбор через собственный серверный запрос и вызов ванильного `swingHand()`. Punchy отдельно отслеживает нажатие клавиши атаки, поэтому одного ванильного взмаха недостаточно для запуска его анимации. Mod Compat отслеживает пакет подтверждённого сервером подбора и вызывает `PunchyApi.attack(true, false)` только тогда, когда предмет подобрал локальный игрок. В результате воспроизводится обычная анимация атаки Punchy для предмета в основной руке, но только после успешного подбора. Неудачные попытки и подбор предметов другими игроками анимацию не запускают. Исправление также работает при автоматическом подборе во время ходьбы. Punchy остаётся необязательной зависимостью, а его API вызывается через reflection.
+Interactic выполняет подбор через собственный серверный запрос и вызов ванильного `swingHand()`. Он не запускает нужную анимацию взаимодействия Punchy. Mod Compat отслеживает пакет подтверждённого сервером подбора и вызывает `PunchyApi.use(true)` только тогда, когда предмет подобрал локальный игрок. Punchy воспринимает это как нажатие ПКМ основной рукой и воспроизводит анимацию взаимодействия — такую же по типу, как при нажатии на кнопку, а не боевой удар. Неудачные попытки и подбор предметов другими игроками анимацию не запускают. Исправление также работает при автоматическом подборе во время ходьбы. Punchy остаётся необязательной зависимостью, а его API вызывается через reflection.
 
 ### Обходной путь для Veil / Spatial GUI
 
@@ -162,7 +162,7 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 
 ## Установка
 
-Помести Mod-Compat-NeoForge-1.21.1-1.0.5.jar в папку mods клиента. Устанавливай только те исходные моды, интеграции с которыми тебе нужны.
+Помести Mod-Compat-NeoForge-1.21.1-1.0.6.jar в папку mods клиента. Устанавливай только те исходные моды, интеграции с которыми тебе нужны.
 
 ## Сборка
 
@@ -174,7 +174,7 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 
 При первом запуске самонастраивающийся BAT-файл автоматически скачает Gradle 9.2.1. Та же команда PowerShell используется для сборки в GitHub Actions на Windows.
 
-Готовый файл: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.5.jar`
+Готовый файл: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.6.jar`
 
 ## Лицензия
 

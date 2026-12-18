@@ -9,8 +9,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.heeyyooy.modcompat.compat.PunchyPickupBridge;
 
 /**
- * Starts Punchy's first-person main-hand swing when Interactic has actually
- * completed an item pickup for the local player.
+ * Starts Punchy's first-person main-hand use/interaction animation when Interactic
+ * has actually completed an item pickup for the local player.
  */
 @Mixin(ClientPacketListener.class)
 public abstract class InteracticPunchyPickupMixin {
