@@ -7,6 +7,7 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 - **Swivel + Spatial GUI** — hides the Orbit Camera crosshair in 3D interfaces.
 - **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — disables Orbit Camera and bypasses Spatial GUI for every screen while riding a FAUNA mount. Inventories, EMI recipe pages, QuestLog and other mod screens all stay in normal 2D.
 - **Swivel + Interactic Renewed** — fixes aiming and one-click pickup of dropped items with Orbit Camera.
+- **Swivel + Spell Engine (RPG Series)** — keeps spell targeting aligned with the Orbit Camera crosshair while the spell key is held. The player faces the camera aim during charge/channel updates, and charged spells refresh the server-visible rotation immediately before release.
 - **Interactic Renewed 0.2.3 + Punchy! 3.2b** — plays Punchy's normal first-person main-hand use/interaction animation after the server confirms an item pickup, including Interactic right-click pickup and automatic pickup.
 - **Veil 4.3.2 + Spatial GUI** — guards against unmatched OpenGL debug-group pops during 3D screen rendering.
 - **Dynamic Surroundings 0.4.9** — hides the `Configure Sounds` and `Attributions` buttons from the vanilla Music & Sounds settings screen without disabling the mod or changing its sound features.
@@ -22,6 +23,10 @@ While the player is mounted, Spatial GUI is bypassed globally: its screen-hook c
 ### Interactic Renewed / Punchy pickup animation
 
 Interactic handles item pickup through its own server request and a vanilla `swingHand()` call. That vanilla swing is not the interaction input Punchy uses for its use animation. Mod Compat watches Minecraft's server-confirmed item-pickup packet and calls `PunchyApi.use(true)` only when the collector is the local player. Punchy treats this as a main-hand use-key press, so the interaction/use animation plays rather than the attack swing. The currently held item's normal Punchy main-hand use clip is therefore played only after a successful pickup; failed attempts and items collected by other players do not trigger it. This also covers automatic pickup while walking over items. Punchy remains optional, and its API is resolved reflectively.
+
+### Swivel / Spell Engine (RPG Series) spell targeting
+
+Spell Engine refreshes the current target while a timed, charged or channeled spell is in progress. Mod Compat wraps each local-player target refresh in Swivel's temporary aim scope, so Spell Engine raycasts from the Orbit Camera direction rather than the player's movement-driven body rotation. After each refresh, the captured camera direction is applied to the player's body and sent to the server. This lets the player keep aiming forward while walking backward during a held spell key. On charged-spell release, the current camera direction is synchronized once more before Spell Engine sends its release packet. The integration uses the shared Spell Engine target pipeline, so it covers RPG Series content mods without class-specific hooks; Swivel and Spell Engine remain optional.
 
 ### Veil / Spatial GUI workaround
 
@@ -52,6 +57,7 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 - Minecraft: 1.21.1
 - NeoForge: 21.1.x
 - Swivel: 1.2.0+mc1.21-1.21.1
+- Spell Engine: 1.10.x (NeoForge 1.21.1; RPG Series)
 - Interactic Renewed: 0.2.3+1.21.1
 - Punchy!: 3.2b (NeoForge 1.21.1)
 - Spatial GUI: 1.13.2+1.21.1 (NeoForge)
@@ -70,7 +76,7 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 
 ## Installation
 
-Place Mod-Compat-NeoForge-1.21.1-1.0.6.jar in your client's mods folder. Install only the original mods whose integrations you need.
+Place Mod-Compat-NeoForge-1.21.1-1.0.0.jar in your client's mods folder. Install only the original mods whose integrations you need.
 
 ## Build
 
@@ -82,7 +88,7 @@ Requires **Java 21**. Open **PowerShell** in the repository root (the directory 
 
 On the first run, the self-bootstrapping batch launcher downloads Gradle 9.2.1. The same PowerShell command is used by the Windows GitHub Actions build.
 
-Output: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.6.jar`
+Output: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.0.jar`
 
 ## License
 
@@ -99,6 +105,7 @@ MIT.
 - **Swivel + Spatial GUI** — скрывает прицел Orbit Camera в 3D-интерфейсах.
 - **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — отключает Orbit Camera и полностью исключает Spatial GUI при езде на драконе. Инвентарь, рецепты EMI, QuestLog и любые другие интерфейсы открываются в обычном 2D.
 - **Swivel + Interactic Renewed** — исправляет наведение и подбор выброшенных предметов одним нажатием ПКМ при использовании Orbit Camera.
+- **Swivel + Spell Engine (RPG Series)** — при каждом обновлении цели заклинания использует направление прицела Orbit Camera, а не поворот тела, вызванный движением. Пока клавиша навыка удерживается, персонаж остаётся направлен к прицелу даже при движении назад. Перед отпусканием заряжаемого навыка поворот дополнительно синхронизируется с сервером.
 - **Interactic Renewed 0.2.3 + Punchy! 3.2b** — запускает штатную анимацию взаимодействия основной рукой Punchy (как при нажатии ПКМ на кнопку) после подтверждённого сервером подбора: как при подборе через ПКМ, так и при автоматическом подборе.
 - **Veil 4.3.2 + Spatial GUI** — защищает стек OpenGL debug-групп от лишнего pop во время отрисовки 3D-интерфейса.
 - **Dynamic Surroundings 0.4.9** — скрывает кнопки `Configure Sounds` и `Attributions` в меню «Музыка и звуки», не отключая сам мод и его звуковые функции.
@@ -114,6 +121,10 @@ MIT.
 ### Анимация подбора Interactic Renewed / Punchy
 
 Interactic выполняет подбор через собственный серверный запрос и вызов ванильного `swingHand()`. Он не запускает нужную анимацию взаимодействия Punchy. Mod Compat отслеживает пакет подтверждённого сервером подбора и вызывает `PunchyApi.use(true)` только тогда, когда предмет подобрал локальный игрок. Punchy воспринимает это как нажатие ПКМ основной рукой и воспроизводит анимацию взаимодействия — такую же по типу, как при нажатии на кнопку, а не боевой удар. Неудачные попытки и подбор предметов другими игроками анимацию не запускают. Исправление также работает при автоматическом подборе во время ходьбы. Punchy остаётся необязательной зависимостью, а его API вызывается через reflection.
+
+### Наведение заклинаний Swivel / Spell Engine (RPG Series)
+
+Spell Engine обновляет текущую цель во время выполнения заклинания, в том числе пока игрок удерживает клавишу заряжаемого или поддерживаемого навыка. Mod Compat оборачивает каждое такое обновление временным режимом прицеливания Swivel. Поэтому луч поиска цели использует направление Orbit Camera, а не поворот тела игрока, который может меняться из-за движения. После каждого обновления захваченное направление камеры применяется к повороту персонажа и отправляется серверу. Это позволяет смотреть вперёд и идти назад, не сбивая направление заклинания. Перед отпусканием заряжаемого навыка направление камеры повторно синхронизируется до отправки пакета выпуска. Интеграция подключена к общей системе Spell Engine и охватывает моды классов RPG Series без отдельных хуков для каждого класса. Swivel и Spell Engine остаются необязательными зависимостями.
 
 ### Обходной путь для Veil / Spatial GUI
 
@@ -162,7 +173,7 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 
 ## Установка
 
-Помести Mod-Compat-NeoForge-1.21.1-1.0.6.jar в папку mods клиента. Устанавливай только те исходные моды, интеграции с которыми тебе нужны.
+Помести Mod-Compat-NeoForge-1.21.1-1.0.0.jar в папку mods клиента. Устанавливай только те исходные моды, интеграции с которыми тебе нужны.
 
 ## Сборка
 
@@ -174,7 +185,7 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 
 При первом запуске самонастраивающийся BAT-файл автоматически скачает Gradle 9.2.1. Та же команда PowerShell используется для сборки в GitHub Actions на Windows.
 
-Готовый файл: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.6.jar`
+Готовый файл: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.0.jar`
 
 ## Лицензия
 
