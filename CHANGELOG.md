@@ -52,4 +52,5 @@
 - For the tested Diegesis 1.0.0-beta.27 + Deck the Fir 1.0.0 combination, preserve Diegesis station-puppet control when an EMF player model is present; pause only that player's EMF CEM animation while a visible Diegesis body animation is active, then resume it afterward.
 - Synchronize visible Diegesis body animations used by Hands-On Furniture 1.4.0 and Hands-On Delight 1.10.0 with EMF's per-player CEM animation.
 - Keep all target mods optional and all compatibility hooks client-side.
+- Add Swivel + Spell Engine compatibility for RPG Series: refresh spell targets from the Orbit Camera direction throughout casting/charging, keep the player facing that aim while the spell is held, and synchronize the final aim before charged-spell release.
 - Build locally and in GitHub Actions on Windows with PowerShell using `./gradlew.bat clean build`. The self-bootstrapping launcher downloads Gradle 9.2.1 when it is not already installed in its local Gradle directory.
