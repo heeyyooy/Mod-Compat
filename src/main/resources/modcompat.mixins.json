@@ -12,6 +12,8 @@
     "InteracticPunchyPickupMixin",
     "SableSubLevelSettingsButtonMixin",
     "SwivelSpatialGuiCrosshairMixin",
+    "SpellEngineSwivelTargetMixin",
+    "SpellEngineSwivelChargeMixin",
     "VeilDebugGroupStackMixin",
     "SpatialGuiDragonRidingMixin",
     "SpatialGuiDragonRendererMixin",
