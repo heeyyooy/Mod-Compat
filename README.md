@@ -54,7 +54,6 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 - Swivel: 1.2.0+mc1.21-1.21.1
 - Interactic Renewed: 0.2.3+1.21.1
 - Punchy!: 3.2b (NeoForge 1.21.1)
-- Punchy!: 3.2b (NeoForge 1.21.1)
 - Spatial GUI: 1.13.2+1.21.1 (NeoForge)
 - Book of Dragons: 1.4.2 (NeoForge 1.21.1)
 - FAUNA Engine: 1.3 (NeoForge 1.21.1)
@@ -146,6 +145,7 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 - NeoForge: 21.1.x
 - Swivel: 1.2.0+mc1.21-1.21.1
 - Interactic Renewed: 0.2.3+1.21.1
+- Punchy!: 3.2b (NeoForge 1.21.1)
 - Spatial GUI: 1.13.2+1.21.1 (NeoForge)
 - Book of Dragons: 1.4.2 (NeoForge 1.21.1)
 - FAUNA Engine: 1.3 (NeoForge 1.21.1)
@@ -162,7 +162,7 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 
 ## Установка
 
-Помести Mod-Compat-NeoForge-1.21.1-1.0.3.jar в папку mods клиента. Устанавливай только те исходные моды, интеграции с которыми тебе нужны.
+Помести Mod-Compat-NeoForge-1.21.1-1.0.5.jar в папку mods клиента. Устанавливай только те исходные моды, интеграции с которыми тебе нужны.
 
 ## Сборка
 
@@ -174,7 +174,7 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 
 При первом запуске самонастраивающийся BAT-файл автоматически скачает Gradle 9.2.1. Та же команда PowerShell используется для сборки в GitHub Actions на Windows.
 
-Готовый файл: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.3.jar`
+Готовый файл: `build/libs/Mod-Compat-NeoForge-1.21.1-1.0.5.jar`
 
 ## Лицензия
 
