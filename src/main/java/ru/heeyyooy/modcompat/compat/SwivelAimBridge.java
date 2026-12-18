@@ -14,6 +14,7 @@ import java.lang.reflect.Method;
 public final class SwivelAimBridge {
     private static final ThreadLocal<Boolean> AIM_STARTED = new ThreadLocal<>();
     private static final ThreadLocal<Boolean> PICKUP_ACTION = new ThreadLocal<>();
+    private static final ThreadLocal<SpellAimRotation> SPELL_CAST_AIM = new ThreadLocal<>();
 
     private static volatile boolean lookupComplete;
     private static Method activeMethod;
@@ -21,6 +22,9 @@ public final class SwivelAimBridge {
     private static Method endAimMethod;
 
     private SwivelAimBridge() {
+    }
+
+    private record SpellAimRotation(float yaw, float pitch) {
     }
 
     public static void beginPickupAction() {
@@ -42,22 +46,57 @@ public final class SwivelAimBridge {
             return;
         }
 
-        resolveApi();
-        Method active = activeMethod;
-        Method beginAim = beginAimMethod;
-        if (active == null || beginAim == null) {
+        if (startSwivelAim()) {
+            AIM_STARTED.set(Boolean.TRUE);
+        }
+    }
+
+    /**
+     * Temporarily applies Swivel's camera aim while Spell Engine captures the spell target.
+     * The rotation packet is sent before Spell Engine sends its cast request, so the server
+     * receives the same facing direction as the client-side target snapshot.
+     */
+    public static void beginSpellCast(Entity cameraEntity) {
+        SPELL_CAST_AIM.remove();
+
+        Minecraft minecraft = Minecraft.getInstance();
+        if (cameraEntity == null || cameraEntity != minecraft.player) {
+            return;
+        }
+        if (!ModList.get().isLoaded("swivel") || !ModList.get().isLoaded("spell_engine")) {
+            return;
+        }
+        if (!startSwivelAim()) {
             return;
         }
 
-        try {
-            boolean orbitActive = Boolean.TRUE.equals(active.invoke(null));
-            if (orbitActive) {
-                beginAim.invoke(null, 1.0F);
-                AIM_STARTED.set(Boolean.TRUE);
-            }
-        } catch (ReflectiveOperationException | LinkageError ignored) {
-            AIM_STARTED.remove();
+        float yaw = cameraEntity.getYRot();
+        float pitch = cameraEntity.getXRot();
+        if (!Float.isFinite(yaw) || !Float.isFinite(pitch)) {
+            endSwivelAim();
+            return;
         }
+
+        SPELL_CAST_AIM.set(new SpellAimRotation(yaw, pitch));
+        applyRotation(cameraEntity, yaw, pitch);
+        sendRotationPacket(minecraft, cameraEntity, yaw, pitch);
+    }
+
+    /**
+     * Closes Swivel's temporary aim scope, then keeps the captured aim as the player's
+     * visible facing direction. The server rotation was already sent before the cast request.
+     */
+    public static void endSpellCast(Entity cameraEntity) {
+        SpellAimRotation aim = SPELL_CAST_AIM.get();
+        SPELL_CAST_AIM.remove();
+
+        Minecraft minecraft = Minecraft.getInstance();
+        if (aim == null || cameraEntity == null || cameraEntity != minecraft.player) {
+            return;
+        }
+
+        endSwivelAim();
+        applyRotation(cameraEntity, aim.yaw(), aim.pitch());
     }
 
     public static void end(Entity cameraEntity, ItemEntity targetedItem) {
@@ -82,30 +121,38 @@ public final class SwivelAimBridge {
             float yaw = (float) (Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90.0);
             float pitch = (float) -Math.toDegrees(Math.atan2(delta.y, horizontal));
 
-            cameraEntity.setYRot(yaw);
-            cameraEntity.setXRot(pitch);
-            cameraEntity.yRotO = yaw;
-            cameraEntity.xRotO = pitch;
-            if (cameraEntity instanceof LivingEntity livingEntity) {
-                livingEntity.setYHeadRot(yaw);
-                livingEntity.setYBodyRot(yaw);
-            }
-
-            try {
-                var connection = minecraft.getConnection();
-                if (connection != null) {
-                    connection.send(new ServerboundMovePlayerPacket.Rot(
-                            yaw, pitch, cameraEntity.onGround()));
-                }
-            } catch (RuntimeException | LinkageError ignored) {
-                // Keep the compatibility layer optional and avoid interrupting pickup handling.
-            }
+            applyRotation(cameraEntity, yaw, pitch);
+            sendRotationPacket(minecraft, cameraEntity, yaw, pitch);
 
             // Do not call Swivel's endAim here: restoring the old rotation before
             // Interactic sends PickupPayload can make the server raycast miss the item.
             return;
         }
 
+        endSwivelAim();
+    }
+
+    private static boolean startSwivelAim() {
+        resolveApi();
+        Method active = activeMethod;
+        Method beginAim = beginAimMethod;
+        if (active == null || beginAim == null) {
+            return false;
+        }
+
+        try {
+            boolean orbitActive = Boolean.TRUE.equals(active.invoke(null));
+            if (!orbitActive) {
+                return false;
+            }
+            beginAim.invoke(null, 1.0F);
+            return true;
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return false;
+        }
+    }
+
+    private static void endSwivelAim() {
         Method endAim = endAimMethod;
         if (endAim == null) {
             return;
@@ -115,6 +162,30 @@ public final class SwivelAimBridge {
             endAim.invoke(null);
         } catch (ReflectiveOperationException | LinkageError ignored) {
             // Swivel is optional; there is no fallback rotation to restore.
+        }
+    }
+
+    private static void applyRotation(Entity entity, float yaw, float pitch) {
+        entity.setYRot(yaw);
+        entity.setXRot(pitch);
+        entity.yRotO = yaw;
+        entity.xRotO = pitch;
+        if (entity instanceof LivingEntity livingEntity) {
+            livingEntity.setYHeadRot(yaw);
+            livingEntity.setYBodyRot(yaw);
+        }
+    }
+
+    private static void sendRotationPacket(
+            Minecraft minecraft, Entity entity, float yaw, float pitch) {
+        try {
+            var connection = minecraft.getConnection();
+            if (connection != null) {
+                connection.send(new ServerboundMovePlayerPacket.Rot(
+                        yaw, pitch, entity.onGround()));
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // Keep the compatibility layer optional and avoid interrupting the original action.
         }
     }
 
