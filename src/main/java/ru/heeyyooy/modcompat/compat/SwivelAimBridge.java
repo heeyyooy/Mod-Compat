@@ -15,7 +15,6 @@ public final class SwivelAimBridge {
     private static final ThreadLocal<Boolean> AIM_STARTED = new ThreadLocal<>();
     private static final ThreadLocal<Boolean> PICKUP_ACTION = new ThreadLocal<>();
     private static final ThreadLocal<SpellTargetScope> SPELL_TARGET_SCOPE = new ThreadLocal<>();
-    private static final ThreadLocal<MeleeMomentumScope> MELEE_MOMENTUM_SCOPE = new ThreadLocal<>();
 
     private static volatile boolean lookupComplete;
     private static Method activeMethod;
@@ -39,9 +38,6 @@ public final class SwivelAimBridge {
     }
 
     private record AimRotation(float yaw, float pitch) {
-    }
-
-    private record MeleeMomentumScope(Entity entity, float yaw, float pitch, float momentum) {
     }
 
     public static void beginPickupAction() {
@@ -160,8 +156,15 @@ public final class SwivelAimBridge {
      * Spell Engine applies when a melee skill activates. The paired X/Z hooks share one snapshot.
      */
     public static double spellEngineMeleeMomentumX(Entity entity, double original) {
-        MELEE_MOMENTUM_SCOPE.remove();
+        return spellEngineMeleeMomentumComponent(entity, original, true);
+    }
 
+    public static double spellEngineMeleeMomentumZ(Entity entity, double original) {
+        return spellEngineMeleeMomentumComponent(entity, original, false);
+    }
+
+    private static double spellEngineMeleeMomentumComponent(
+            Entity entity, double original, boolean xAxis) {
         Minecraft minecraft = Minecraft.getInstance();
         if (entity == null || entity != minecraft.player
                 || !ModList.get().isLoaded("swivel")
@@ -182,20 +185,14 @@ public final class SwivelAimBridge {
 
         // Send the same aim to the server before Spell Engine sends AttackFxBroadcast.
         // That packet carries the release particles/model effects for the melee skill.
-        sendRotationPacket(minecraft, entity, aim.yaw(), aim.pitch());
-
-        MELEE_MOMENTUM_SCOPE.set(new MeleeMomentumScope(
-                entity, aim.yaw(), aim.pitch(), momentum));
-        return -Math.sin(Math.toRadians(aim.yaw())) * momentum;
-    }
-
-    public static double spellEngineMeleeMomentumZ(Entity entity, double original) {
-        MeleeMomentumScope scope = MELEE_MOMENTUM_SCOPE.get();
-        MELEE_MOMENTUM_SCOPE.remove();
-        if (scope == null || scope.entity() != entity) {
-            return original;
+        if (xAxis) {
+            sendRotationPacket(minecraft, entity, aim.yaw(), aim.pitch());
         }
-        return Math.cos(Math.toRadians(scope.yaw())) * scope.momentum();
+
+        double component = xAxis
+                ? -Math.sin(Math.toRadians(aim.yaw()))
+                : Math.cos(Math.toRadians(aim.yaw()));
+        return component * momentum;
     }
 
     public static void end(Entity cameraEntity, ItemEntity targetedItem) {
