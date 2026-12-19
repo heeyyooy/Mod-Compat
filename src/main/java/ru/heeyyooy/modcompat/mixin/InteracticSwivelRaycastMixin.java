@@ -24,8 +24,8 @@ import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
 import java.util.function.Predicate;
 
 /**
- * Makes Interactic's dropped-item raycast follow the actual rendered Swivel Orbit Camera.
- * Entity eye-position rays are offset from the visible crosshair in third-person orbit mode.
+ * Makes Interactic's dropped-item raycast follow Swivel's Orbit Camera while preserving
+ * the ordinary player interaction reach and server-side pickup validation.
  */
 @Pseudo
 @Mixin(targets = "interactic.util.Helpers", remap = false)
@@ -48,7 +48,7 @@ public abstract class InteracticSwivelRaycastMixin {
 
     /**
      * Interactic initially builds its item ray from Entity.getViewVector().
-     * In Orbit Camera mode, use the rendered camera's exact look vector instead.
+     * Swivel's beginAim temporarily synchronizes this vector to the Orbit Camera aim.
      */
     @Redirect(
             method = "raycastItem",
@@ -57,7 +57,7 @@ public abstract class InteracticSwivelRaycastMixin {
                     target = "Lnet/minecraft/world/entity/Entity;getViewVector(F)Lnet/minecraft/world/phys/Vec3;",
                     remap = true),
             remap = false)
-    private static Vec3 modcompat$useRenderedOrbitDirection(Entity cameraEntity, float partialTicks) {
+    private static Vec3 modcompat$useSwivelAimDirection(Entity cameraEntity, float partialTicks) {
         if (cameraEntity.level().isClientSide) {
             return SwivelAimBridge.pickupRayDirection(cameraEntity, partialTicks);
         }
@@ -66,9 +66,10 @@ public abstract class InteracticSwivelRaycastMixin {
     }
 
     /**
-     * Interactic's broad-phase entity search is built around the player's bounding box.
-     * Rebuild it around the actual camera-to-crosshair ray so targets behind or beside the
-     * player are not discarded before the narrow-phase item intersection is checked.
+     * Interactic's broad-phase entity search normally begins at the player's eyes.
+     * In Orbit Camera mode, move the ray origin to the rendered camera, but extend its
+     * length by the camera/player offset so items within the original player reach remain
+     * targetable even though the third-person camera sits several blocks behind the player.
      */
     @Redirect(
             method = "raycastItem",
@@ -91,18 +92,21 @@ public abstract class InteracticSwivelRaycastMixin {
 
         Vec3 start = SwivelAimBridge.pickupRayStart(cameraEntity, 0.0F);
         Vec3 direction = SwivelAimBridge.pickupRayDirection(cameraEntity, 1.0F);
-        double reach = Math.sqrt(maxDistance);
-        Vec3 end = start.add(direction.scale(reach));
+        double playerReach = Math.sqrt(maxDistance);
+        double cameraOffset = start.distanceTo(cameraEntity.getEyePosition(0.0F));
+        double effectiveReach = playerReach + cameraOffset;
+
+        Vec3 end = start.add(direction.scale(effectiveReach));
         AABB bounds = new AABB(start, end).inflate(1.0D);
 
         return ProjectileUtil.getEntityHitResult(
-                cameraEntity, start, end, bounds, filter, maxDistance);
+                cameraEntity, start, end, bounds, filter, effectiveReach * effectiveReach);
     }
 
     /**
      * Interactic measures the block-ray distance from Entity.position().
      * During an Orbit Camera raycast, that origin must be the same rendered camera position
-     * used for item selection; otherwise the occlusion segment ends at the wrong point.
+     * used for item selection.
      */
     @Redirect(
             method = "raycastItem",
