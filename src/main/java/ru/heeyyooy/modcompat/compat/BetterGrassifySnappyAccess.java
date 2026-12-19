@@ -141,6 +141,7 @@ public final class BetterGrassifySnappyAccess {
     public static List<BakedQuad> grassifySnappyQuads(
             Object model,
             BlockState modelState,
+            Direction requestedFace,
             List<BakedQuad> originalQuads
     ) {
         if (model == null
@@ -157,28 +158,26 @@ public final class BetterGrassifySnappyAccess {
             return originalQuads;
         }
 
-        BlockState textureState = sideTextureState(rendered);
-        if (textureState == null) {
-            return originalQuads;
-        }
-
-        TextureAtlasSprite targetSprite = calculateTopSprite(textureState, rendered.pos(), model.getClass().getClassLoader());
-        if (targetSprite == null) {
-            return originalQuads;
-        }
-
+        ClassLoader modelLoader = model.getClass().getClassLoader();
         List<BakedQuad> changedQuads = null;
         for (int i = 0; i < originalQuads.size(); i++) {
             BakedQuad quad = originalQuads.get(i);
+            Direction side = requestedFace != null ? requestedFace : (quad == null ? null : quad.getDirection());
             if (quad == null
-                    || quad.getDirection() == null
-                    || quad.getDirection().getAxis().isVertical()
+                    || side == null
+                    || side.getAxis().isVertical()
                     || !isFullQuad(quad)) {
                 continue;
             }
 
+            BlockState textureState = sideTextureState(rendered, side, modelLoader);
+            if (textureState == null) {
+                continue;
+            }
+
+            TextureAtlasSprite targetSprite = calculateTopSprite(textureState, rendered.pos(), modelLoader);
             TextureAtlasSprite sourceSprite = quad.getSprite();
-            if (sourceSprite == null || sourceSprite == targetSprite) {
+            if (targetSprite == null || sourceSprite == null || sourceSprite == targetSprite) {
                 continue;
             }
 
@@ -196,7 +195,7 @@ public final class BetterGrassifySnappyAccess {
         return changedQuads == null ? originalQuads : changedQuads;
     }
 
-    private static BlockState sideTextureState(RenderedBlock rendered) {
+    private static BlockState sideTextureState(RenderedBlock rendered, Direction face, ClassLoader loader) {
         BlockPos pos = rendered.pos();
         BlockState state = rendered.state();
         BlockAndTintGetter level = rendered.level();
@@ -204,7 +203,7 @@ public final class BetterGrassifySnappyAccess {
         boolean snowy = state.getOptionalValue(BlockStateProperties.SNOWY).orElse(false)
                 && !level.getBlockState(pos.above()).isAir();
 
-        String mode = betterGrassMode(BETTER_GRASSIFY_MODEL.getClass().getClassLoader());
+        String mode = betterGrassMode(loader);
         if ("OFF".equals(mode)) {
             return null;
         }
@@ -212,23 +211,18 @@ public final class BetterGrassifySnappyAccess {
             return snowy ? level.getBlockState(pos.above()) : state;
         }
 
-        // Match BetterGrassify's FANCY canFullyConnect check.
-        for (Direction face : Direction.Plane.HORIZONTAL) {
-            BlockPos adjacentPos = pos.relative(face).below();
-            BlockState adjacent = level.getBlockState(adjacentPos);
-            BlockPos upPos = adjacentPos.above();
-            BlockState up = level.getBlockState(upPos);
+        // Match BetterGrassify's FANCY canFullyConnect check for this face.
+        BlockPos adjacentPos = pos.relative(face).below();
+        BlockState adjacent = level.getBlockState(adjacentPos);
+        BlockPos upPos = adjacentPos.above();
+        BlockState up = level.getBlockState(upPos);
 
-            if (state == adjacent
-                    && (up.isAir()
-                    || snowy
-                    || !up.isFaceSturdy(level, upPos, Direction.DOWN))) {
-                return snowy ? level.getBlockState(pos.above()) : state;
-            }
+        if (state == adjacent
+                && (up.isAir()
+                || snowy
+                || !up.isFaceSturdy(level, upPos, Direction.DOWN))) {
+            return snowy ? level.getBlockState(pos.above()) : state;
         }
-
-        // The caller handles one requested face at a time; the matching face
-        // is selected by the more specific overload below.
         return null;
     }
 
