@@ -2,6 +2,7 @@ package ru.heeyyooy.modcompat.compat;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import ru.heeyyooy.modcompat.mixin.ServerboundMovePlayerPacketAccessor;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -68,8 +69,8 @@ public final class SwivelAimBridge {
     /**
      * Spell Engine invokes findTargets both when a cast starts and on every tick while it is
      * charging/channeling. Temporarily swap the local player's view to Swivel's orbit-camera
-     * aim for that calculation, then send that aim to the server without rotating the local
-     * player. This keeps camera aim independent from the direction used for ordinary movement.
+     * aim for that calculation, then synchronize the same yaw/pitch to the local model and server.
+     * Movement remains independent because only the facing values are changed, not its velocity.
      * Nested findTargets overloads share one scope so Swivel's saved rotation is restored once.
      */
     public static void beginSpellTargeting(Entity caster) {
@@ -161,11 +162,7 @@ public final class SwivelAimBridge {
             return;
         }
 
-        boolean attackHeld = minecraft.options.keyAttack.isDown()
-                && minecraft.hitResult instanceof EntityHitResult;
-        boolean spellHeld = ModList.get().isLoaded("spell_engine")
-                && isSpellHotbarKeyHeld(minecraft);
-        if (!attackHeld && !spellHeld) {
+        if (!isAimLockActive(minecraft)) {
             return;
         }
 
@@ -176,6 +173,56 @@ public final class SwivelAimBridge {
 
         applyRotation(player, aim.yaw(), aim.pitch());
         sendRotationPacket(minecraft, player, aim.yaw(), aim.pitch());
+    }
+
+    /**
+     * Rewrites the rotation fields of vanilla movement packets while an aimed action is active.
+     * A standalone rotation packet is not enough: LocalPlayer can send another movement packet
+     * later in the same tick with Swivel's movement-facing yaw, overwriting the server-facing
+     * direction before Spell Engine emits its particles or melee FX.
+     */
+    public static void alignMovementPacket(ServerboundMovePlayerPacket packet) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (packet == null || minecraft.screen != null || !packet.hasRotation()
+                || !isAimLockActive(minecraft)) {
+            return;
+        }
+
+        Entity player = minecraft.player;
+        AimRotation aim = readOrbitAim(player);
+        if (aim == null) {
+            return;
+        }
+
+        ServerboundMovePlayerPacketAccessor accessor =
+                (ServerboundMovePlayerPacketAccessor) (Object) packet;
+        accessor.modcompat$setYRot(aim.yaw());
+        accessor.modcompat$setXRot(aim.pitch());
+    }
+
+    private static boolean isAimLockActive(Minecraft minecraft) {
+        Entity player = minecraft.player;
+        if (player == null || minecraft.screen != null
+                || !ModList.get().isLoaded("swivel")) {
+            return false;
+        }
+
+        boolean attackHeld = minecraft.options.keyAttack.isDown()
+                && minecraft.hitResult instanceof EntityHitResult;
+        boolean spellEngineLoaded = ModList.get().isLoaded("spell_engine");
+        boolean spellHeld = spellEngineLoaded && isSpellHotbarKeyHeld(minecraft);
+        // Spell Engine's scheduled melee attack continues after the hotbar key is released.
+        // Keep the aim lock until its active hit/animation timeline has finished.
+        boolean meleeAttackActive = spellEngineLoaded && hasActiveSkillAttack(player);
+        return attackHeld || spellHeld || meleeAttackActive;
+    }
+
+    private static boolean hasActiveSkillAttack(Entity player) {
+        try {
+            return invokeNoArg(player, "getCurrentSkillAttack") != null;
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return false;
+        }
     }
 
     private static boolean isSpellHotbarKeyHeld(Minecraft minecraft) {
@@ -302,6 +349,9 @@ public final class SwivelAimBridge {
         // Send the same aim to the server before Spell Engine sends AttackFxBroadcast.
         // That packet carries the release particles/model effects for the melee skill.
         if (xAxis) {
+            // Spell Engine activates the melee animation immediately after applying momentum.
+            // Rotate the local model now as well as the server, before its AttackFxBroadcast.
+            applyRotation(entity, aim.yaw(), aim.pitch());
             sendRotationPacket(minecraft, entity, aim.yaw(), aim.pitch());
         }
 

@@ -16,6 +16,8 @@
     "SpellEngineSwivelChargeMixin",
     "SpellEngineSwivelMeleeMomentumMixin",
     "SwivelAimLockMixin",
+    "SwivelServerboundMovementPacketAccessor",
+    "SwivelConnectionMovementMixin",
     "SwivelPlayerAttackMixin",
     "VeilDebugGroupStackMixin",
     "SpatialGuiDragonRidingMixin",
