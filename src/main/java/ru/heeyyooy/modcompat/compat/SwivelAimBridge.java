@@ -118,10 +118,11 @@ public final class SwivelAimBridge {
             return;
         }
 
-        // Restore the local player's movement-facing rotation, but tell the server which
-        // direction the Orbit Camera is aiming. This runs before Spell Engine sends its
-        // cast/target packet, so server-side spell particles and projectiles use the same aim.
+        // Finish Swivel's temporary aim scope, then turn the local model toward that same
+        // camera direction. This runs before Spell Engine sends its cast/target packet, so both
+        // the player model and server-side spell particles/projectiles use the crosshair aim.
         endSwivelAim();
+        applyRotation(caster, scope.yaw, scope.pitch);
         sendRotationPacket(minecraft, caster, scope.yaw, scope.pitch);
     }
 
