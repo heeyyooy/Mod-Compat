@@ -1,6 +1,7 @@
 package ru.heeyyooy.modcompat.mixin;
 
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -20,7 +21,7 @@ public abstract class InteracticSwivelRaycastMixin {
     private static void swivelInteracticCompat$beginOrbitAim(
             Entity cameraEntity,
             double reach,
-            CallbackInfoReturnable<Entity> cir) {
+            CallbackInfoReturnable<ItemEntity> cir) {
         SwivelAimBridge.begin(cameraEntity);
     }
 
@@ -28,9 +29,8 @@ public abstract class InteracticSwivelRaycastMixin {
     private static void swivelInteracticCompat$restorePlayerRotation(
             Entity cameraEntity,
             double reach,
-            CallbackInfoReturnable<Entity> cir) {
-        SwivelAimBridge.end(cameraEntity, cir.getReturnValue() instanceof net.minecraft.world.entity.item.ItemEntity item
-                ? item : null);
+            CallbackInfoReturnable<ItemEntity> cir) {
+        SwivelAimBridge.end(cameraEntity, cir.getReturnValue());
     }
 
     /**
