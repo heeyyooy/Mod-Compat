@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Handle Interactic right-click pickup before vanilla food use when a food item is held and a dropped item is actually targeted. Reuse Interactic's registered pickup payload; Punchy's use animation still runs only after the server confirms the pickup.
+- When the picked-up item in the main hand is food, resolve Punchy's active-pack `use` clip for that exact stack and play it at priority 90 with protection. This lets the requested pickup interaction animation take the hand layer over an already-active food-consume animation; non-food pickups keep the original `PunchyApi.use(true)` path.
 
 - Add a second targeted guard at `PlayerAnimationRegistry.getAnimation`: when Spell Engine requests `mrpg_lib:burstcrack_cast` or `mrpg_lib:burstcrack_release`, inspect the loaded keyframe data and replace any zero-`beginTick` clip with a copied animation using `beginTick = 1`. Log the observed value so the runtime log confirms whether the override was selected or the fallback corrected it.
 - Bundle targeted resource overrides for More RPG Library Burstcrack cast and release animations, changing only `beginTick` from `0` to `1`. Spell Engine uses this field as the PlayerAnimator fade-in length, so both Burstcrack phases now use a valid one-tick fade before player-model transforms are evaluated. The optional `mrpg_lib` dependency orders Mod Compat after More RPG Library so its namespaced animation resources can override the originals; user resource packs remain separate and can still override the files.
