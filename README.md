@@ -8,6 +8,7 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 - **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — disables Orbit Camera and bypasses Spatial GUI for every screen while riding a FAUNA mount. Inventories, EMI recipe pages, QuestLog and other mod screens all stay in normal 2D.
 - **Swivel + Interactic Renewed** — fixes aiming and one-click pickup of dropped items with Orbit Camera.
 - **Swivel + Spell Engine (RPG Series)** — while a spell key is held, continuously turns the player model and sends the current Orbit Camera aim to the server. Movement keys remain usable in any direction without turning the model away; the lock ends on key release or spell cooldown. Normal sword attacks also align to the Orbit Camera immediately before the hit.
+- **Spell Engine + EMF** — pauses the player's EMF custom-model animations while Spell Engine's `RELEASE` animation layer is active. PlayerAnimator can therefore display RPG Series weapon skills such as Swift Strikes and Cleave without the resource-pack arm animation fighting the skill pose; EMF animations resume automatically after the release animation and its fade-out.
 - **Interactic Renewed 0.2.3 + Punchy! 3.2b** — plays Punchy's first-person main-hand interaction animation only when the local player presses RMB while aiming at a dropped item. Automatic pickups do not trigger the animation. One pickup press is consumed until the physical button is released, but a quick release and second click is treated as a new action. For food and drinks, Mod Compat plays the built-in `interact` clip as a non-protected action and cancels only the matching Punchy use moment for the pickup click. The clip therefore cannot hold back the next eating/drinking action; the following RMB click can start eating immediately.
 - **Veil 4.3.2 + Spatial GUI** — guards against unmatched OpenGL debug-group pops during 3D screen rendering.
 - **Dynamic Surroundings 0.4.9** — hides the `Configure Sounds` and `Attributions` buttons from the vanilla Music & Sounds settings screen without disabling the mod or changing its sound features.
@@ -31,6 +32,10 @@ Food and drinks use Punchy's built-in `interact` clip directly. Mod Compat cance
 ### Swivel / Spell Engine (RPG Series) spell targeting
 
 Spell Engine refreshes its current target while timed, charged and channeled skills are active. Mod Compat makes each target refresh use the Orbit Camera direction, then continuously rotates the local player model and synchronizes the camera yaw/pitch with the server while the corresponding spell key is held. WASD movement does not turn the model away from the crosshair, including backward and sideways movement. The lock ends when the key is released or the spell enters cooldown. Normal entity attacks are also aligned to the Orbit Camera immediately before the hit, so sword swings use the crosshair direction. The integration uses the shared Spell Engine target pipeline and does not require class-specific RPG Series hooks; Swivel and Spell Engine remain optional.
+
+### Spell Engine / EMF player-animation coordination
+
+EMF's `registerPauseCondition` API is used to pause CEM animations for a player only while Spell Engine's `releaseAnimation.base` layer is active. This covers RPG Series melee skills that play through the `RELEASE` stack, including Swift Strikes and Cleave. It also applies to the corresponding remote-player animation on other clients. The pause is condition-based rather than a timed delay: normal EMF/resource-pack animation resumes as soon as the PlayerAnimator release layer finishes blending out. EMF, ETF, Spell Engine and PlayerAnimator remain optional; no resource-pack settings or EMF configuration are changed.
 
 ### Veil / Spatial GUI workaround
 
