@@ -17,6 +17,7 @@
     "SpellEngineSwivelMeleeMomentumMixin",
     "SpellEngineParticleAimMixin",
     "PlayerAnimatorZeroLengthFadeMixin",
+    "BurstcrackAnimationRegistryMixin",
     "EMFPlayerModelResetMixin",
     "SwivelAimLockMixin",
     "SwivelServerboundMovementPacketAccessor",
