@@ -1,8 +1,7 @@
 package ru.heeyyooy.modcompat.mixin;
 
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
@@ -21,7 +20,7 @@ public abstract class InteracticSwivelRaycastMixin {
     private static void swivelInteracticCompat$beginOrbitAim(
             Entity cameraEntity,
             double reach,
-            CallbackInfoReturnable<ItemEntity> cir) {
+            CallbackInfoReturnable<Entity> cir) {
         SwivelAimBridge.begin(cameraEntity);
     }
 
@@ -29,8 +28,9 @@ public abstract class InteracticSwivelRaycastMixin {
     private static void swivelInteracticCompat$restorePlayerRotation(
             Entity cameraEntity,
             double reach,
-            CallbackInfoReturnable<ItemEntity> cir) {
-        SwivelAimBridge.end(cameraEntity, cir.getReturnValue());
+            CallbackInfoReturnable<Entity> cir) {
+        SwivelAimBridge.end(cameraEntity, cir.getReturnValue() instanceof net.minecraft.world.entity.item.ItemEntity item
+                ? item : null);
     }
 
     /**
@@ -54,7 +54,10 @@ public abstract class InteracticSwivelRaycastMixin {
     }
 
     /**
-     * Keep the block-occlusion check on the exact same direction as the item raycast.
+     * Interactic checks whether a block occludes the item after finding the item entity.
+     * Use collision shapes for this check, not outline shapes: tall grass and other
+     * non-colliding foliage must not intercept the pickup ray. Keep the same Orbit Camera
+     * direction on the client and the authoritative server rotation on the server.
      */
     @Redirect(
             method = "raycastItem",
@@ -65,17 +68,16 @@ public abstract class InteracticSwivelRaycastMixin {
             remap = false)
     private static HitResult modcompat$pickBlocksAlongServerRotation(
             Entity cameraEntity, double distance, float partialTicks, boolean includeFluids) {
-        if (cameraEntity.level().isClientSide) {
-            return cameraEntity.pick(distance, partialTicks, includeFluids);
-        }
-
         Vec3 start = cameraEntity.getEyePosition(partialTicks);
-        Vec3 direction = Vec3.directionFromRotation(cameraEntity.getXRot(), cameraEntity.getYRot());
+        Vec3 direction = cameraEntity.level().isClientSide
+                ? cameraEntity.getViewVector(partialTicks)
+                : Vec3.directionFromRotation(cameraEntity.getXRot(), cameraEntity.getYRot());
         Vec3 end = start.add(direction.scale(distance));
+
         return cameraEntity.level().clip(new ClipContext(
                 start,
                 end,
-                ClipContext.Block.OUTLINE,
+                ClipContext.Block.COLLIDER,
                 includeFluids ? ClipContext.Fluid.ANY : ClipContext.Fluid.NONE,
                 cameraEntity));
     }
