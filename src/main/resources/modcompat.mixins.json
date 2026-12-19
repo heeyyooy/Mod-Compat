@@ -18,6 +18,7 @@
     "SpellEngineParticleAimMixin",
     "PlayerAnimatorZeroLengthFadeMixin",
     "BurstcrackAnimationRegistryMixin",
+    "SnappyPopRenderStateMixin",
     "SnappyBetterGrassifyMixin",
     "EMFPlayerModelResetMixin",
     "SwivelAimLockMixin",
