@@ -1,8 +1,5 @@
 package ru.heeyyooy.modcompat.compat.playeranimator;
 
-import com.mojang.logging.LogUtils;
-import org.slf4j.Logger;
-
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
@@ -15,8 +12,6 @@ import java.lang.reflect.Method;
  * Reflection keeps PlayerAnimator an optional dependency for Mod Compat.
  */
 public final class BurstcrackAnimationAccess {
-    private static final Logger LOGGER = LogUtils.getLogger();
-
     private static volatile boolean initialized;
     private static volatile boolean failed;
     private static Field beginTickField;
@@ -31,7 +26,7 @@ public final class BurstcrackAnimationAccess {
      * Returns the original animation if it is already safe. When it is a
      * zero-begin-tick KeyframeAnimation, returns a copy with beginTick = 1.
      */
-    public static Object normalize(Object animation, String animationId) {
+    public static Object normalize(Object animation) {
         if (animation == null || failed) {
             return animation;
         }
@@ -43,24 +38,15 @@ public final class BurstcrackAnimationAccess {
                 return animation;
             }
 
-            int beginTick = beginTickField.getInt(animation);
-            if (beginTick > 0) {
-                LOGGER.info("[Mod Compat] Loaded {} with safe beginTick={}.", animationId, beginTick);
+            if (beginTickField.getInt(animation) > 0) {
                 return animation;
             }
 
             Object builder = mutableCopyMethod.invoke(animation);
             builderBeginTickField.setInt(builder, 1);
-            Object normalized = buildMethod.invoke(builder);
-
-            LOGGER.warn(
-                    "[Mod Compat] Corrected {} beginTick from {} to 1 before Spell Engine applies its fade-in.",
-                    animationId,
-                    beginTick
-            );
-            return normalized;
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
-            logFailure(animationId, exception);
+            return buildMethod.invoke(builder);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+            failed = true;
             return animation;
         }
     }
@@ -89,25 +75,6 @@ public final class BurstcrackAnimationAccess {
             buildMethod = builderClass.getMethod("build");
 
             initialized = true;
-        }
-    }
-
-    private static void logFailure(String animationId, Throwable exception) {
-        if (failed) {
-            return;
-        }
-
-        synchronized (BurstcrackAnimationAccess.class) {
-            if (failed) {
-                return;
-            }
-
-            failed = true;
-            LOGGER.error(
-                    "[Mod Compat] Could not inspect PlayerAnimator animation {}; its original data will be used.",
-                    animationId,
-                    exception
-            );
         }
     }
 }
