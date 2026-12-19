@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Force EMF to restore the local Forcemaster player's vanilla CEM part transforms before resource-pack animations run, preventing NaN values from Spell Engine / PlayerAnimator skill poses from remaining in the custom player model after the skill ends.
+- Force EMF to restore the local Forcemaster player's vanilla CEM part transforms before resource-pack animations run and again after the render state is released. This prevents Spell Engine / PlayerAnimator poses, including the two-handed Knuckle attack pose that affects both arms, torso and legs, from remaining in the custom player model after the animation ends.
 - Prevent PlayerAnimator from producing NaN transforms when Spell Engine starts a zero-duration fade-in (beginTick = 0), fixing EMF/Fresh Animations player-model disappearance during Forcemaster skills such as Burstcrack.
 
 ## 1.0.6
