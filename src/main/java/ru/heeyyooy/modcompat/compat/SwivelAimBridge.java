@@ -60,7 +60,7 @@ public final class SwivelAimBridge {
     /**
      * True only while Interactic's raycast is executing inside the temporary Swivel aim scope.
      * The rendered camera, rather than the player's eye position, is the source of the visible
-     * crosshair ray in Orbit Camera.
+     * crosshair ray in third-person Orbit Camera.
      */
     public static boolean isPickupOrbitRayActive(Entity cameraEntity) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -84,19 +84,12 @@ public final class SwivelAimBridge {
         return cameraEntity.getEyePosition(partialTicks);
     }
 
-    /** Returns the actual rendered camera direction for Orbit Camera item targeting. */
+    /**
+     * Swivel's beginAim temporarily synchronizes the player's rotation to the orbit-camera aim.
+     * Use that synchronized vector rather than Camera.getLookVector(): it keeps the item ray and
+     * the server-side pickup validation on the exact same yaw/pitch convention.
+     */
     public static Vec3 pickupRayDirection(Entity cameraEntity, float partialTicks) {
-        if (!isPickupOrbitRayActive(cameraEntity)) {
-            return cameraEntity.getViewVector(partialTicks);
-        }
-
-        Minecraft minecraft = Minecraft.getInstance();
-        var camera = minecraft.gameRenderer.getMainCamera();
-        if (camera.isInitialized() && camera.getEntity() == cameraEntity) {
-            var look = camera.getLookVector();
-            return new Vec3(look.x(), look.y(), look.z());
-        }
-
         return cameraEntity.getViewVector(partialTicks);
     }
 
