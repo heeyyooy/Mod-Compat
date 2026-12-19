@@ -11,11 +11,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.heeyyooy.modcompat.compat.playeranimator.PlayerAnimatorAnimationAccess;
 
 /**
- * Forcemaster's Knuckle animations write absolute Y pivots to both arms.
- * PlayerAnimator's own default-pivot reset does not restore arm Y. Clean up
- * the leftover value after PlayerModel has completed setupAnim, but only when
- * PlayerAnimator no longer owns an active animation. Preserve vanilla's
- * crouching arm height (5.2) instead of forcing the standing height (2.0).
+ * Restore the vanilla arm baseline on the first frame after a PlayerAnimator
+ * clip ends. The active-frame baseline is normalized inside AnimationApplier,
+ * immediately before Knuckle position transforms are evaluated.
  */
 @Mixin(PlayerModel.class)
 public abstract class ForcemasterKnuckleArmPivotMixin {
@@ -40,11 +38,9 @@ public abstract class ForcemasterKnuckleArmPivotMixin {
         }
 
         PlayerModel<?> model = (PlayerModel<?>) (Object) this;
-        float vanillaArmY = model.crouching ? 5.2F : 2.0F;
-
-        model.rightArm.y = vanillaArmY;
-        model.leftArm.y = vanillaArmY;
-        model.rightSleeve.y = vanillaArmY;
-        model.leftSleeve.y = vanillaArmY;
+        model.rightArm.y = 2.0F;
+        model.leftArm.y = 2.0F;
+        model.rightSleeve.y = 2.0F;
+        model.leftSleeve.y = 2.0F;
     }
 }
