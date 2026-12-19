@@ -81,7 +81,7 @@ public final class RpgSeriesEmfAnimationCompat {
      * The RELEASE stack is used by RPG Series weapon attacks as well as other release-stage skills.
      */
     private static boolean isReleaseAnimationActive(Player player) {
-        if (!resolveAnimationAccess()) {
+        if (!resolveAnimationAccess(player.getClass())) {
             return false;
         }
 
@@ -99,7 +99,7 @@ public final class RpgSeriesEmfAnimationCompat {
         }
     }
 
-    private static boolean resolveAnimationAccess() {
+    private static boolean resolveAnimationAccess(Class<?> playerClass) {
         if (accessLookupComplete) {
             return releaseAnimationField != null
                     && animationBaseField != null
@@ -114,7 +114,7 @@ public final class RpgSeriesEmfAnimationCompat {
             }
 
             try {
-                releaseAnimationField = findField(Player.class, "releaseAnimation");
+                releaseAnimationField = findField(playerClass, "releaseAnimation");
                 if (releaseAnimationField == null) {
                     throw new NoSuchFieldException("Spell Engine releaseAnimation field");
                 }
