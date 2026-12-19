@@ -12,15 +12,10 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 
 /**
- * Supplies BetterGrassify with the actual block context while Snappy Blocks
- * renders an animated block copy.
- *
- * The world can already contain air at the broken block's position, although
- * Snappy is still rendering the saved block state. BetterGrassify consults the
- * world at the block position and its neighbours to choose the side sprite.
- * Give that calculation the saved block state at the centre and real neighbour
- * states, without changing the world view used by Snappy's face culling,
- * lighting or animation.
+ * Gives BetterGrassify the real block context while Snappy Blocks renders an
+ * animated copy. Snappy's temporary View intentionally hides nearby blocks;
+ * that is correct for face exposure, but it makes BetterGrassify choose the
+ * wrong side sprite. Only BetterGrassify's block-state lookups are redirected.
  */
 public final class BetterGrassifySnappyAccess {
     private static final String SNAPPY_RENDER_STATE =
@@ -41,6 +36,9 @@ public final class BetterGrassifySnappyAccess {
     private static volatile boolean initialized;
     private static volatile boolean unavailable;
 
+    private static volatile Class<?> cachedViewClass;
+    private static volatile Field cachedViewOwnerField;
+
     private BetterGrassifySnappyAccess() {
     }
 
@@ -51,25 +49,9 @@ public final class BetterGrassifySnappyAccess {
         }
 
         try {
-            if (unavailable) {
-                push(EMPTY_FRAME);
-                return;
-            }
-
-            initialize(renderState.getClass());
-
-            BlockPos pos = (BlockPos) posField.get(renderState);
-            BlockState state = (BlockState) stateField.get(renderState);
-            Object rawLevel = levelField.get(renderState);
-
-            if (pos == null || state == null || !(rawLevel instanceof BlockAndTintGetter level)) {
-                push(EMPTY_FRAME);
-                return;
-            }
-
-            push(new RenderFrame(new RenderedBlock(pos.immutable(), state, level)));
+            RenderedBlock rendered = readRenderedBlock(renderState);
+            push(rendered == null ? EMPTY_FRAME : new RenderFrame(rendered));
         } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
-            unavailable = true;
             push(EMPTY_FRAME);
         }
     }
@@ -90,21 +72,27 @@ public final class BetterGrassifySnappyAccess {
     }
 
     /**
-     * During BetterGrassify's side-sprite calculation, read the saved copy
-     * state at its centre and real neighbour states from the level. All other
-     * BlockAndTintGetter operations still go to Snappy's original render view.
+     * Keeps Snappy's temporary view for all rendering operations except
+     * getBlockState calls made by BetterGrassify while choosing side sprites.
+     *
+     * The owner of Snappy's non-static inner View is also inspected as a
+     * fallback, so this still works when a draw callback is not available.
      */
     public static BlockAndTintGetter worldForGrassify(BlockAndTintGetter originalView) {
-        Deque<RenderFrame> stack = RENDER_STACK.get();
-        if (stack == null || stack.isEmpty() || originalView == null) {
-            return originalView;
+        if (originalView == null) {
+            return null;
         }
 
-        RenderedBlock rendered = stack.peek().block();
+        RenderedBlock rendered = currentRenderedBlock();
+        if (rendered == null) {
+            rendered = renderedBlockFromSnappyView(originalView);
+        }
+
         if (rendered == null || !rendered.state().is(Blocks.GRASS_BLOCK)) {
             return originalView;
         }
 
+        RenderedBlock context = rendered;
         return (BlockAndTintGetter) Proxy.newProxyInstance(
                 BlockAndTintGetter.class.getClassLoader(),
                 new Class<?>[]{BlockAndTintGetter.class},
@@ -113,10 +101,10 @@ public final class BetterGrassifySnappyAccess {
                             && args != null
                             && args.length == 1
                             && args[0] instanceof BlockPos queriedPos) {
-                        if (queriedPos.equals(rendered.pos())) {
-                            return rendered.state();
+                        if (queriedPos.equals(context.pos())) {
+                            return context.state();
                         }
-                        return rendered.level().getBlockState(queriedPos);
+                        return context.level().getBlockState(queriedPos);
                     }
 
                     try {
@@ -126,6 +114,76 @@ public final class BetterGrassifySnappyAccess {
                     }
                 }
         );
+    }
+
+    private static RenderedBlock currentRenderedBlock() {
+        Deque<RenderFrame> stack = RENDER_STACK.get();
+        return stack == null || stack.isEmpty() ? null : stack.peek().block();
+    }
+
+    private static RenderedBlock renderedBlockFromSnappyView(BlockAndTintGetter view) {
+        Class<?> viewClass = view.getClass();
+        if (!viewClass.getName().startsWith(SNAPPY_RENDER_STATE + "$")) {
+            return null;
+        }
+
+        try {
+            Field ownerField = findViewOwnerField(viewClass);
+            if (ownerField == null) {
+                return null;
+            }
+
+            Object owner = ownerField.get(view);
+            if (owner == null || !SNAPPY_RENDER_STATE.equals(owner.getClass().getName())) {
+                return null;
+            }
+
+            return readRenderedBlock(owner);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static Field findViewOwnerField(Class<?> viewClass) {
+        if (cachedViewClass == viewClass) {
+            return cachedViewOwnerField;
+        }
+
+        synchronized (BetterGrassifySnappyAccess.class) {
+            if (cachedViewClass == viewClass) {
+                return cachedViewOwnerField;
+            }
+
+            Field found = null;
+            for (Class<?> type = viewClass; type != null && found == null; type = type.getSuperclass()) {
+                for (Field field : type.getDeclaredFields()) {
+                    if (SNAPPY_RENDER_STATE.equals(field.getType().getName())) {
+                        field.setAccessible(true);
+                        found = field;
+                        break;
+                    }
+                }
+            }
+
+            cachedViewClass = viewClass;
+            cachedViewOwnerField = found;
+            return found;
+        }
+    }
+
+    private static RenderedBlock readRenderedBlock(Object renderState)
+            throws ReflectiveOperationException {
+        initialize(renderState.getClass());
+
+        BlockPos pos = (BlockPos) posField.get(renderState);
+        BlockState state = (BlockState) stateField.get(renderState);
+        Object rawLevel = levelField.get(renderState);
+
+        if (pos == null || state == null || !(rawLevel instanceof BlockAndTintGetter level)) {
+            return null;
+        }
+
+        return new RenderedBlock(pos.immutable(), state, level);
     }
 
     private static void push(RenderFrame frame) {
@@ -138,6 +196,9 @@ public final class BetterGrassifySnappyAccess {
     }
 
     private static void initialize(Class<?> renderStateClass) throws ReflectiveOperationException {
+        if (unavailable) {
+            throw new NoSuchFieldException("Snappy render-state fields are unavailable");
+        }
         if (initialized) {
             return;
         }
@@ -147,16 +208,21 @@ public final class BetterGrassifySnappyAccess {
                 return;
             }
 
-            posField = renderStateClass.getDeclaredField("pos");
-            posField.setAccessible(true);
+            try {
+                posField = renderStateClass.getDeclaredField("pos");
+                posField.setAccessible(true);
 
-            stateField = renderStateClass.getDeclaredField("blockState");
-            stateField.setAccessible(true);
+                stateField = renderStateClass.getDeclaredField("blockState");
+                stateField.setAccessible(true);
 
-            levelField = renderStateClass.getDeclaredField("level");
-            levelField.setAccessible(true);
+                levelField = renderStateClass.getDeclaredField("level");
+                levelField.setAccessible(true);
 
-            initialized = true;
+                initialized = true;
+            } catch (ReflectiveOperationException | RuntimeException exception) {
+                unavailable = true;
+                throw exception;
+            }
         }
     }
 }
