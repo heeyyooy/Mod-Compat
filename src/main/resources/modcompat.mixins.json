@@ -26,6 +26,7 @@
     "SwivelPlayerAttackMixin",
     "SwivelMountedAttackRotationMixin",
     "SwivelMountedAttackLivingRotationMixin",
+    "BetterCombatMountedOrbitTargetMixin",
     "VeilDebugGroupStackMixin",
     "SpatialGuiDragonRidingMixin",
     "SpatialGuiDragonRendererMixin",
