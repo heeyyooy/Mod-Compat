@@ -98,7 +98,7 @@ public final class EMFPlayerModelResetAccess {
         }
     }
 
-    private static void logFailure(Exception exception) {
+    private static void logFailure(Throwable exception) {
         if (failureLogged) {
             return;
         }
