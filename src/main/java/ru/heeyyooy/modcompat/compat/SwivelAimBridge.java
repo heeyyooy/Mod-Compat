@@ -244,6 +244,7 @@ public final class SwivelAimBridge {
         return entity != null
                 && entity == minecraft.player
                 && minecraft.screen == null
+                && ModList.get().isLoaded("swivel")
                 && isMountedOnHorse(entity)
                 && minecraft.options.keyAttack.isDown()
                 && minecraft.hitResult instanceof EntityHitResult;
