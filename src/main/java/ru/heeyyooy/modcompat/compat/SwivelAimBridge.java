@@ -2,7 +2,7 @@ package ru.heeyyooy.modcompat.compat;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
-import ru.heeyyooy.modcompat.mixin.ServerboundMovePlayerPacketAccessor;
+import ru.heeyyooy.modcompat.mixin.SwivelServerboundMovementPacketAccessor;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -194,8 +194,8 @@ public final class SwivelAimBridge {
             return;
         }
 
-        ServerboundMovePlayerPacketAccessor accessor =
-                (ServerboundMovePlayerPacketAccessor) (Object) packet;
+        SwivelServerboundMovementPacketAccessor accessor =
+                (SwivelServerboundMovementPacketAccessor) (Object) packet;
         accessor.modcompat$setYRot(aim.yaw());
         accessor.modcompat$setXRot(aim.pitch());
     }
