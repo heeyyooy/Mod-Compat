@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
 
 /** Aligns the local player with the Orbit Camera immediately before a normal entity attack. */
-@Mixin(Player.class)
+@Mixin(value = Player.class, priority = 2000)
 public abstract class SwivelPlayerAttackMixin {
     @Inject(
             method = "attack(Lnet/minecraft/world/entity/Entity;)V",
@@ -17,6 +17,8 @@ public abstract class SwivelPlayerAttackMixin {
             require = 0
     )
     private void modcompat$alignBeforeEntityAttack(Entity target, CallbackInfo ci) {
-        SwivelAimBridge.alignPlayerToOrbitAim((Entity) (Object) this);
+        Entity player = (Entity) (Object) this;
+        SwivelAimBridge.beginMountedAttackAim(player);
+        SwivelAimBridge.alignPlayerToOrbitAim(player);
     }
 }
