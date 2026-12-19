@@ -5,7 +5,6 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import ru.heeyyooy.modcompat.mixin.SwivelServerboundMovementPacketAccessor;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -30,20 +29,6 @@ public final class SwivelAimBridge {
     private static volatile float cachedParticleYaw;
     private static volatile float cachedParticlePitch;
     private static volatile int cachedParticleAimExpiryTick = -1;
-
-    // During a mounted melee swing, keep the horse's heading independent from the
-    // temporary player rotation Swivel uses to send the attack toward the crosshair.
-    private static final int MOUNTED_ATTACK_HOLD_TICKS = 7;
-    private static volatile MountedAttackAim mountedAttackAim;
-
-    private record MountedAttackAim(
-            Entity vehicle,
-            float vehicleYaw,
-            float riderYaw,
-            float riderPitch,
-            int expiryTick
-    ) {
-    }
 
     private SwivelAimBridge() {
     }
@@ -183,69 +168,11 @@ public final class SwivelAimBridge {
         sendRotationPacket(minecraft, caster, scope.yaw, scope.pitch);
     }
 
-    /**
-     * Captures the horse and rider heading before Swivel temporarily rotates the rider
-     * toward an off-axis melee target. The snapshot is retained for the vanilla swing window.
-     */
-    public static void beginMountedAttackAim(Entity rider) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (rider == null || rider != minecraft.player || minecraft.screen != null
-                || !ModList.get().isLoaded("swivel")) {
-            return;
-        }
-
-        Entity vehicle = rider.getVehicle();
-        if (!(vehicle instanceof AbstractHorse)) {
-            return;
-        }
-
-        MountedAttackAim current = getMountedAttackAim(rider);
-        if (current == null || current.vehicle() != vehicle) {
-            current = new MountedAttackAim(
-                    vehicle,
-                    vehicle.getYRot(),
-                    rider.getYRot(),
-                    rider.getXRot(),
-                    rider.tickCount + MOUNTED_ATTACK_HOLD_TICKS
-            );
-        } else {
-            current = new MountedAttackAim(
-                    current.vehicle(),
-                    current.vehicleYaw(),
-                    current.riderYaw(),
-                    current.riderPitch(),
-                    rider.tickCount + MOUNTED_ATTACK_HOLD_TICKS
-            );
-        }
-        mountedAttackAim = current;
-    }
-
-    private static MountedAttackAim getMountedAttackAim(Entity rider) {
-        Minecraft minecraft = Minecraft.getInstance();
-        MountedAttackAim current = mountedAttackAim;
-        if (rider == null || rider != minecraft.player || current == null) {
-            return null;
-        }
-
-        if (rider.tickCount > current.expiryTick() || rider.getVehicle() != current.vehicle()) {
-            mountedAttackAim = null;
-            return null;
-        }
-        return current;
-    }
-
-    /** Returns the horse heading to use while the local rider is in a mounted attack window. */
-    public static float mountedAttackVehicleYaw(Entity vehicle, Entity rider) {
-        MountedAttackAim current = getMountedAttackAim(rider);
-        return current != null && current.vehicle() == vehicle
-                ? current.vehicleYaw()
-                : Float.NaN;
-    }
-
     /** Aligns the player's server-visible facing with the current Orbit Camera direction. */
     public static void alignPlayerToOrbitAim(Entity cameraEntity) {
         Minecraft minecraft = Minecraft.getInstance();
         if (cameraEntity == null || cameraEntity != minecraft.player
+                || isMountedOnHorse(cameraEntity)
                 || !ModList.get().isLoaded("swivel")) {
             return;
         }
@@ -264,14 +191,10 @@ public final class SwivelAimBridge {
         Minecraft minecraft = Minecraft.getInstance();
         if (player == null || player != minecraft.player
                 || minecraft.screen != null
+                || isMountedOnHorse(player)
                 || !ModList.get().isLoaded("swivel")
                 || !isAimLockActive(minecraft)) {
             return;
-        }
-
-        if (minecraft.options.keyAttack.isDown()
-                && minecraft.hitResult instanceof EntityHitResult) {
-            beginMountedAttackAim(player);
         }
 
         AimRotation aim = readOrbitAim(player);
@@ -291,19 +214,9 @@ public final class SwivelAimBridge {
         }
 
         Entity player = minecraft.player;
-        MountedAttackAim mounted = getMountedAttackAim(player);
-        if (mounted != null) {
-            // The server uses the rider's rotation to steer the horse. Keep the rider's
-            // server-side movement angle unchanged for this swing; vanilla entity attacks
-            // still target the crosshair entity through the normal interact packet.
-            SwivelServerboundMovementPacketAccessor accessor =
-                    (SwivelServerboundMovementPacketAccessor) (Object) packet;
-            accessor.modcompat$setYRot(mounted.riderYaw());
-            accessor.modcompat$setXRot(mounted.riderPitch());
-            return;
-        }
-
-        if (!isAimLockActive(minecraft)) {
+        // Never send Orbit Camera aim as rider rotation while mounted on a horse.
+        // The entity attack packet already identifies the crosshair target.
+        if (isMountedOnHorse(player) || !isAimLockActive(minecraft)) {
             return;
         }
 
@@ -316,6 +229,10 @@ public final class SwivelAimBridge {
                 (SwivelServerboundMovementPacketAccessor) (Object) packet;
         accessor.modcompat$setYRot(aim.yaw());
         accessor.modcompat$setXRot(aim.pitch());
+    }
+
+    private static boolean isMountedOnHorse(Entity entity) {
+        return entity != null && entity.getVehicle() instanceof AbstractHorse;
     }
 
     private static boolean isAimLockActive(Minecraft minecraft) {
