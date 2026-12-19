@@ -31,7 +31,7 @@ Spell Engine refreshes its current target while timed, charged and channeled ski
 
 ### BetterGrassify / Snappy Blocks mining compatibility
 
-BetterGrassify chooses the grass-block side sprite by inspecting neighbouring block states. While Snappy Blocks animates a moving copy, its temporary world view reports air around that copy so newly exposed faces can render. That temporary air was also being seen by BetterGrassify's sprite-selection code, causing the side grass overlay to flicker or change. When both mods are loaded, Mod Compat gives only BetterGrassify's grass-side calculation the real neighbouring block states. Snappy's temporary view still controls face exposure and culling, and its complete mining pulse, block-break animation, particles and crack overlay remain enabled. Both mods remain optional.
+BetterGrassify chooses the grass-block side sprite by inspecting the block state at the copy's position and its neighbours. During a break animation, the real world may already contain air at that position while Snappy is still drawing the saved grass block. Mod Compat marks Snappy's block-copy render scope and gives only BetterGrassify's sprite-selection code the saved grass-block state plus real neighbour states. Snappy's original render view still controls face exposure, culling and lighting. Its mining pulse, complete block-break animation, particles and crack overlay remain enabled. Both mods remain optional.
 
 ### Veil / Spatial GUI workaround
 
@@ -136,7 +136,7 @@ Spell Engine обновляет цель во время выполнения н
 
 ### Совместимость BetterGrassify / Snappy Blocks при добыче
 
-BetterGrassify выбирает текстуру боковой грани дёрна, проверяя состояния соседних блоков. Во время анимации Snappy Blocks временное представление мира сообщает, что вокруг движущейся копии находится воздух, чтобы открывшиеся грани могли отрисовываться. Эти временные состояния ошибочно использовались и при выборе текстуры BetterGrassify, из-за чего боковое травяное наложение мерцало или менялось. При наличии обоих модов Mod Compat передаёт реальные состояния соседних блоков только в расчёт боковой текстуры BetterGrassify. Временное представление Snappy Blocks по-прежнему управляет открытыми гранями и их отсечением. Полная анимация импульса добычи, разрушения блока, частицы и текстура трещин Snappy Blocks сохраняются. Оба мода остаются необязательными.
+BetterGrassify выбирает текстуру боковой грани дёрна по состоянию блока в центре и состояниям соседей. Во время анимации разрушения в самом мире блок уже может стать воздухом, хотя Snappy продолжает рисовать сохранённое состояние дёрна. Mod Compat отмечает время отрисовки копии Snappy и передаёт только расчёту текстуры BetterGrassify сохранённое состояние дёрна вместе с реальными состояниями соседей. Исходное представление мира Snappy по-прежнему управляет открытыми гранями, их отсечением и освещением. Импульс добычи, полная анимация разрушения, частицы и текстура трещин Snappy Blocks остаются включёнными. Оба мода остаются необязательными.
 
 ### Обходной путь для Veil / Spatial GUI
 
