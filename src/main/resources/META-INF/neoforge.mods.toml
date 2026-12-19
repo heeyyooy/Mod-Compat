@@ -131,6 +131,13 @@ versionRange = "[0,)"
 ordering = "AFTER"
 side = "CLIENT"
 
+[[dependencies.modcompat]]
+modId = "mrpg_lib"
+type = "optional"
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "CLIENT"
+
 [[mixins]]
 config = "modcompat.mixins.json"
 
