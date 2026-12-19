@@ -6,20 +6,22 @@ import net.minecraft.world.item.UseAnim;
 import net.neoforged.fml.ModList;
 
 /**
- * Starts Punchy's first-person interaction animation after Interactic confirms
- * that the local player picked up a dropped item.
+ * Starts Punchy's first-person interaction animation only for a local
+ * Interactic right-click pickup attempt aimed at a dropped item.
  */
 public final class PunchyPickupBridge {
     private PunchyPickupBridge() {
     }
 
-    public static void onServerConfirmedPickup(int collectorEntityId) {
-        if (!ModList.get().isLoaded("interactic") || !ModList.get().isLoaded("punchy")) {
-            return;
+    public static void register() {
+        if (ModList.get().isLoaded("interactic") && ModList.get().isLoaded("punchy")) {
+            PunchyApiPickupCompat.register();
         }
+    }
 
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.player.getId() != collectorEntityId) {
+    public static void onManualPickupAttempt(Minecraft minecraft) {
+        if (!ModList.get().isLoaded("interactic") || !ModList.get().isLoaded("punchy")
+                || minecraft == null || minecraft.player == null) {
             return;
         }
 
@@ -27,7 +29,13 @@ public final class PunchyPickupBridge {
         UseAnim useAnimation = mainHand.getUseAnimation();
         boolean consumable = useAnimation == UseAnim.EAT || useAnimation == UseAnim.DRINK;
 
-        // The API is isolated in its own class so Punchy remains an optional dependency.
+        // Called from the local targeted input, not from an automatic pickup packet.
         PunchyApiPickupCompat.play(consumable);
+    }
+
+    public static void clearPendingFoodUseMoment() {
+        if (ModList.get().isLoaded("punchy")) {
+            PunchyApiPickupCompat.clearPendingFoodUseMoment();
+        }
     }
 }
