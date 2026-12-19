@@ -3,8 +3,7 @@ package ru.heeyyooy.modcompat.mixin;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.TallFlowerBlock;
+import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.TallGrassBlock;
 import net.minecraft.world.level.block.TallSeagrassBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -61,9 +60,9 @@ public abstract class InteracticSwivelRaycastMixin {
 
     /**
      * Interactic checks whether a block occludes the item after finding the item entity.
-     * Some tall, non-solid plants still expose a block raycast shape in one or both halves.
-     * Skip those plant shapes and continue the same ray so the dropped item behind them
-     * remains targetable. All other collision blocks continue to occlude the pickup.
+     * Vanilla tall flowers (peony, rose bush, lilac and sunflower) use DoublePlantBlock,
+     * not TallFlowerBlock. Skip their upper and lower halves as well as tall grass,
+     * then continue the same ray. All other collision blocks still occlude the pickup.
      */
     @Redirect(
             method = "raycastItem",
@@ -113,8 +112,7 @@ public abstract class InteracticSwivelRaycastMixin {
 
     private static boolean modcompat$isTransparentTallPlant(BlockState state) {
         return state.getBlock() instanceof TallGrassBlock
-                || state.getBlock() instanceof TallFlowerBlock
-                || state.getBlock() instanceof TallSeagrassBlock
-                || state.is(Blocks.LARGE_FERN);
+                || state.getBlock() instanceof DoublePlantBlock
+                || state.getBlock() instanceof TallSeagrassBlock;
     }
 }
