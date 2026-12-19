@@ -14,9 +14,9 @@ import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
  * Prevents Swivel's temporary rider-facing used for a side attack from steering the horse.
  * Normal Orbit Camera steering resumes as soon as the mounted attack window expires.
  */
-@Mixin(AbstractHorse.class)
+@Mixin(value = AbstractHorse.class, priority = 2000)
 public abstract class SwivelMountedHorseAttackMixin {
-    @Inject(method = "getRiddenRotation", at = @At("RETURN"), require = 0)
+    @Inject(method = "getRiddenRotation", at = @At("HEAD"), cancellable = true, require = 0)
     private void modcompat$keepHorseHeadingDuringMountedAttack(
             LivingEntity rider,
             CallbackInfoReturnable<Vec2> cir
@@ -29,9 +29,7 @@ public abstract class SwivelMountedHorseAttackMixin {
             return;
         }
 
-        Vec2 original = cir.getReturnValue();
-        if (original != null) {
-            cir.setReturnValue(new Vec2(original.x, lockedYaw));
-        }
+        // Match vanilla/Horseman's ridden pitch while keeping only the horse yaw independent.
+        cir.setReturnValue(new Vec2(rider.getXRot() * 0.5F, lockedYaw));
     }
 }
