@@ -2,9 +2,8 @@
 
 ## Unreleased
 
-- Normalize the vanilla Y baseline of both arms immediately before PlayerAnimator evaluates each Forcemaster Knuckle animation transform. The Knuckle clips explicitly animate arm Y, while PlayerAnimator's own per-frame default-pivot reset omits that coordinate; the previous frame could therefore be reused as the interpolation fallback and leave the custom player model distorted. Explicit Knuckle keyframes remain in control of the animated pose, and the arms return to Y = 2.0 when the clip ends.
-- Restore EMF's local Forcemaster player CEM part transforms around the resource-pack animation pass, so an animated Knuckle pose cannot remain stored in the shared EMF player model after rendering.
-- Prevent PlayerAnimator from producing NaN transforms when Spell Engine starts a zero-duration fade-in (beginTick = 0), fixing EMF/Fresh Animations player-model disappearance during Forcemaster skills such as Burstcrack.
+- Normalize zero-duration PlayerAnimator fade modifiers to one tick before they evaluate. Spell Engine derives the fade-in duration from an animation's `beginTick`; both More RPG Library Burstcrack clips (`mrpg_lib:burstcrack_cast` and `mrpg_lib:burstcrack_release`) use `beginTick = 0`. A zero-length fade divides by zero on the first frame and can propagate NaN transforms into EMF/CEM player models. The fix covers both charging and release animations without changing their keyframes.
+- Restore EMF's local Forcemaster player CEM part transforms around the resource-pack animation pass, so transient PlayerAnimator transforms cannot remain stored in the shared EMF player model after rendering.
 
 ## 1.0.6
 
