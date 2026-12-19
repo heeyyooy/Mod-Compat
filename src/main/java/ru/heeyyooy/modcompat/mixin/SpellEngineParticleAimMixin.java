@@ -37,4 +37,33 @@ public abstract class SpellEngineParticleAimMixin {
         args.set(3, SwivelAimBridge.particleYaw(sourceEntity, yaw));
         args.set(4, SwivelAimBridge.particlePitch(sourceEntity, pitch));
     }
+
+    /**
+     * Spell Engine's client cast animation path calls ParticleHelper.play with player.getYaw()
+     * on every tick. Swivel intentionally changes that yaw to the movement direction, so fix
+     * those local cast-particle angles before ParticleHelper computes their velocity.
+     */
+    @ModifyArgs(
+            method = "play(Lnet/minecraft/world/level/Level;JLnet/minecraft/world/phys/Vec3;FFFLnet/spell_engine/api/spell/fx/ParticleGroup;Lnet/minecraft/world/entity/Entity;)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/spell_engine/fx/ParticleHelper;emit(JLnet/minecraft/world/phys/Vec3;FFLnet/spell_engine/api/spell/fx/ParticleGroup;FZLnet/minecraft/world/entity/Entity;Ljava/util/List;)V",
+                    remap = false
+            ),
+            remap = false,
+            require = 0
+    )
+    private static void modcompat$useOrbitAimForLocalCastParticles(Args args) {
+        Entity sourceEntity = (Entity) args.get(8);
+        if (sourceEntity == null) {
+            return;
+        }
+
+        float yaw = ((Number) args.get(3)).floatValue();
+        float pitch = ((Number) args.get(4)).floatValue();
+        float[] rotation = SwivelAimBridge.localCastParticleRotation(
+                sourceEntity, yaw, pitch);
+        args.set(3, rotation[0]);
+        args.set(4, rotation[1]);
+    }
 }

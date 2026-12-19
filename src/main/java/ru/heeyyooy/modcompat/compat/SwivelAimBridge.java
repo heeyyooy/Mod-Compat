@@ -441,6 +441,24 @@ public final class SwivelAimBridge {
         return new AimRotation(cachedParticleYaw, cachedParticlePitch);
     }
 
+    /** Returns the current Orbit Camera rotation for local cast particles. */
+    public static float[] localCastParticleRotation(
+            Entity sourceEntity, float originalYaw, float originalPitch) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (sourceEntity == null || sourceEntity != minecraft.player
+                || !ModList.get().isLoaded("swivel")
+                || !ModList.get().isLoaded("spell_engine")
+                || !isAimLockActive(minecraft)) {
+            return new float[]{originalYaw, originalPitch};
+        }
+
+        AimRotation aim = readOrbitAim(sourceEntity);
+        if (aim == null) {
+            return new float[]{originalYaw, originalPitch};
+        }
+        return new float[]{aim.yaw(), aim.pitch()};
+    }
+
     /** Replaces server-supplied particle angles with the locally sampled Orbit Camera aim. */
     public static float particleYaw(Entity sourceEntity, float originalYaw) {
         AimRotation aim = cachedParticleAim(sourceEntity);
