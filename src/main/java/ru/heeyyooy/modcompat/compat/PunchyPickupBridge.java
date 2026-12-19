@@ -1,8 +1,8 @@
 package ru.heeyyooy.modcompat.compat;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.UseAnim;
 import net.neoforged.fml.ModList;
 
 /**
@@ -24,8 +24,10 @@ public final class PunchyPickupBridge {
         }
 
         ItemStack mainHand = minecraft.player.getMainHandItem();
-        // Keep all direct Punchy API references in a separate class. That class is
-        // loaded only after confirming Punchy is installed, so the dependency stays optional.
-        PunchyApiPickupCompat.play(mainHand.has(DataComponents.FOOD));
+        UseAnim useAnimation = mainHand.getUseAnimation();
+        boolean consumable = useAnimation == UseAnim.EAT || useAnimation == UseAnim.DRINK;
+
+        // The API is isolated in its own class so Punchy remains an optional dependency.
+        PunchyApiPickupCompat.play(consumable);
     }
 }
