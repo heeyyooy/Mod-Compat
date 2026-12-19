@@ -28,7 +28,12 @@ public abstract class BetterGrassifySnappyQuadsMixin {
             CallbackInfoReturnable<List<BakedQuad>> cir
     ) {
         List<BakedQuad> quads = cir.getReturnValue();
-        List<BakedQuad> modified = BetterGrassifySnappyAccess.grassifySnappyQuads(this, state, quads);
+        List<BakedQuad> modified = BetterGrassifySnappyAccess.grassifySnappyQuads(
+                this,
+                state,
+                face,
+                quads
+        );
         if (modified != quads) {
             cir.setReturnValue(modified);
         }
