@@ -9,11 +9,10 @@ import ru.heeyyooy.modcompat.compat.InteracticPickupInputBridge;
 import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
 
 /**
- * Gives Interactic's right-click pickup one complete input press.
- * A held click that has already picked up an item cannot fall through into
- * vanilla food use on the next startUseItem call.
+ * Detects a targeted Interactic pickup before its own startUseItem hook cancels
+ * the vanilla action. The same held press cannot fall through into food use.
  */
-@Mixin(Minecraft.class)
+@Mixin(value = Minecraft.class, priority = 2000)
 public abstract class InteracticPickupActionMixin {
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void modcompat$beginPickupAction(CallbackInfo ci) {
@@ -24,8 +23,7 @@ public abstract class InteracticPickupActionMixin {
             return;
         }
 
-        // Probe without the pickup scope first: its own raycast may use Swivel,
-        // but must not send a second aim sync before Interactic's real pickup raycast.
+        // Probe before opening the Swivel pickup scope to avoid duplicate aim sync.
         InteracticPickupInputBridge.markPickupPressIfTargeted(minecraft);
 
         // Mark only Interactic's actual raycast below, which performs the pickup.
