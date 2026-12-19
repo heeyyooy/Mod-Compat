@@ -6,8 +6,10 @@ import ru.heeyyooy.modcompat.mixin.SwivelServerboundMovementPacketAccessor;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 
@@ -30,6 +32,21 @@ public final class SwivelAimBridge {
     private static volatile float cachedParticleYaw;
     private static volatile float cachedParticlePitch;
     private static volatile int cachedParticleAimExpiryTick = -1;
+
+    // Keeps the horse on its pre-swing heading while allowing the rider model to face
+    // the Orbit Camera target. The original rider rotation is also sent to the server so
+    // the server-side horse does not steer toward the temporary attack direction.
+    private static final int MOUNTED_ATTACK_HOLD_TICKS = 12;
+    private static volatile MountedAttackAim mountedAttackAim;
+
+    private record MountedAttackAim(
+            Entity vehicle,
+            float vehicleYaw,
+            float riderYaw,
+            float riderPitch,
+            int expiryTick
+    ) {
+    }
 
     private SwivelAimBridge() {
     }
@@ -191,12 +208,12 @@ public final class SwivelAimBridge {
         Minecraft minecraft = Minecraft.getInstance();
         if (player == null || player != minecraft.player
                 || minecraft.screen != null
-                || shouldSuppressMountedAttackRotation(player)
                 || !ModList.get().isLoaded("swivel")
                 || !isAimLockActive(minecraft)) {
             return;
         }
 
+        captureMountedAttackHeading(player);
         AimRotation aim = readOrbitAim(player);
         if (aim == null) {
             return;
@@ -214,9 +231,16 @@ public final class SwivelAimBridge {
         }
 
         Entity player = minecraft.player;
-        // Never send Orbit Camera aim as rider rotation while mounted on a horse.
-        // The entity attack packet already identifies the crosshair target.
-        if (shouldSuppressMountedAttackRotation(player) || !isAimLockActive(minecraft)) {
+        MountedAttackAim mounted = getMountedAttackAim(player);
+        if (mounted != null) {
+            SwivelServerboundMovementPacketAccessor accessor =
+                    (SwivelServerboundMovementPacketAccessor) (Object) packet;
+            accessor.modcompat$setYRot(mounted.riderYaw());
+            accessor.modcompat$setXRot(mounted.riderPitch());
+            return;
+        }
+
+        if (!isAimLockActive(minecraft)) {
             return;
         }
 
@@ -236,10 +260,67 @@ public final class SwivelAimBridge {
     }
 
     /**
-     * While attacking an entity from horseback, retain the rider's current body rotation.
-     * The crosshair hit result remains the attack target; no rider turn is needed for the packet.
+     * Captures the mount and rider heading before the first Orbit Camera rotation of an
+     * entity attack. Subsequent calls extend the swing window without replacing the snapshot.
      */
-    public static boolean shouldSuppressMountedAttackRotation(Entity entity) {
+    public static void captureMountedAttackHeading(Entity rider) {
+        captureMountedAttackHeading(rider, false);
+    }
+
+    public static void captureMountedAttackHeading(Entity rider, boolean force) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (rider == null || rider != minecraft.player || minecraft.screen != null
+                || !ModList.get().isLoaded("swivel")
+                || !isMountedOnHorse(rider)
+                || (!force && !shouldCaptureMountedAttackHeading(rider))) {
+            return;
+        }
+
+        Entity vehicle = rider.getVehicle();
+        MountedAttackAim current = getMountedAttackAim(rider);
+        if (current == null || current.vehicle() != vehicle) {
+            mountedAttackAim = new MountedAttackAim(
+                    vehicle,
+                    vehicle.getYRot(),
+                    rider.getYRot(),
+                    rider.getXRot(),
+                    rider.tickCount + MOUNTED_ATTACK_HOLD_TICKS
+            );
+        } else {
+            mountedAttackAim = new MountedAttackAim(
+                    current.vehicle(),
+                    current.vehicleYaw(),
+                    current.riderYaw(),
+                    current.riderPitch(),
+                    rider.tickCount + MOUNTED_ATTACK_HOLD_TICKS
+            );
+        }
+    }
+
+    private static MountedAttackAim getMountedAttackAim(Entity rider) {
+        Minecraft minecraft = Minecraft.getInstance();
+        MountedAttackAim current = mountedAttackAim;
+        if (rider == null || rider != minecraft.player || current == null) {
+            return null;
+        }
+
+        if (rider.tickCount > current.expiryTick() || rider.getVehicle() != current.vehicle()) {
+            mountedAttackAim = null;
+            return null;
+        }
+        return current;
+    }
+
+    public static Vec2 mountedHorseRiddenRotation(Entity vehicle, Entity rider) {
+        MountedAttackAim current = getMountedAttackAim(rider);
+        if (current == null || current.vehicle() != vehicle) {
+            return null;
+        }
+
+        return new Vec2(current.riderPitch() * 0.5F, current.vehicleYaw());
+    }
+
+    private static boolean shouldCaptureMountedAttackHeading(Entity entity) {
         Minecraft minecraft = Minecraft.getInstance();
         return entity != null
                 && entity == minecraft.player
@@ -250,22 +331,27 @@ public final class SwivelAimBridge {
                 && minecraft.hitResult instanceof EntityHitResult;
     }
 
+    private static boolean hasActiveMountedAttackHeading(Entity entity) {
+        return getMountedAttackAim(entity) != null;
+    }
+
     /** Camera pitch used only by Better Combat's temporary mounted attack hitbox. */
     public static float mountedOrbitAttackPitch(float originalPitch) {
-        float[] aim = mountedOrbitAttackAngles(originalPitch, 0.0F);
+        float[] aim = mountedOrbitAttackAngles();
         return aim == null ? originalPitch : aim[0];
     }
 
     /** Camera yaw used only by Better Combat's temporary mounted attack hitbox. */
     public static float mountedOrbitAttackYaw(float originalYaw) {
-        float[] aim = mountedOrbitAttackAngles(0.0F, originalYaw);
+        float[] aim = mountedOrbitAttackAngles();
         return aim == null ? originalYaw : aim[1];
     }
 
-    private static float[] mountedOrbitAttackAngles(float originalPitch, float originalYaw) {
+    private static float[] mountedOrbitAttackAngles() {
         Minecraft minecraft = Minecraft.getInstance();
         Entity player = minecraft.player;
-        if (!shouldSuppressMountedAttackRotation(player)) {
+        if (!hasActiveMountedAttackHeading(player)
+                && !shouldCaptureMountedAttackHeading(player)) {
             return null;
         }
 
@@ -274,7 +360,7 @@ public final class SwivelAimBridge {
             return null;
         }
 
-        Vec3 look = camera.getLookVector();
+        var look = camera.getLookVector();
         double horizontal = Math.sqrt(look.x * look.x + look.z * look.z);
         float pitch = (float) -Math.toDegrees(Math.atan2(look.y, horizontal));
         float yaw = (float) (Math.toDegrees(Math.atan2(look.z, look.x)) - 90.0);
