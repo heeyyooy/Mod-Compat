@@ -19,10 +19,10 @@ public final class PunchyPickupBridge {
         }
     }
 
-    public static void onManualPickupAttempt(Minecraft minecraft) {
+    public static long onManualPickupAttempt(Minecraft minecraft) {
         if (!ModList.get().isLoaded("interactic") || !ModList.get().isLoaded("punchy")
                 || minecraft == null || minecraft.player == null) {
-            return;
+            return 0L;
         }
 
         ItemStack mainHand = minecraft.player.getMainHandItem();
@@ -30,7 +30,7 @@ public final class PunchyPickupBridge {
         boolean consumable = useAnimation == UseAnim.EAT || useAnimation == UseAnim.DRINK;
 
         // Called from the local targeted input, not from an automatic pickup packet.
-        PunchyApiPickupCompat.play(consumable);
+        return PunchyApiPickupCompat.play(consumable);
     }
 
     public static void clearPendingFoodUseMoment() {
