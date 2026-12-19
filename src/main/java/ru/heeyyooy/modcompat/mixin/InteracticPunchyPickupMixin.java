@@ -9,12 +9,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.heeyyooy.modcompat.compat.PunchyPickupBridge;
 
 /**
- * Starts Punchy's first-person main-hand use/interaction animation when Interactic
- * has actually completed an item pickup for the local player.
+ * Runs only after PacketUtils has moved the packet onto Minecraft's client thread.
+ * This avoids scheduling Punchy animation requests from the Netty packet thread.
  */
 @Mixin(ClientPacketListener.class)
 public abstract class InteracticPunchyPickupMixin {
-    @Inject(method = "handleTakeItemEntity", at = @At("HEAD"))
+    @Inject(method = "handleTakeItemEntity", at = @At("TAIL"))
     private void modcompat$playPunchyPickupAnimation(
             ClientboundTakeItemEntityPacket packet,
             CallbackInfo ci) {
