@@ -2,12 +2,15 @@ package ru.heeyyooy.modcompat.mixin;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.TallGrassBlock;
 import net.minecraft.world.level.block.TallSeagrassBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,7 +21,12 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
 
-/** Makes Interactic's custom dropped-item raycast use Swivel's orbit-camera direction. */
+import java.util.function.Predicate;
+
+/**
+ * Makes Interactic's dropped-item raycast follow the actual rendered Swivel Orbit Camera.
+ * Entity eye-position rays are offset from the visible crosshair in third-person orbit mode.
+ */
 @Pseudo
 @Mixin(targets = "interactic.util.Helpers", remap = false)
 public abstract class InteracticSwivelRaycastMixin {
@@ -39,9 +47,8 @@ public abstract class InteracticSwivelRaycastMixin {
     }
 
     /**
-     * The integrated server can retain an interpolated view vector even after it has
-     * accepted the rotation packet. Interactic uses getViewVector(1) for its server
-     * raycast, so use the authoritative rotation fields directly on the logical server.
+     * Interactic initially builds its item ray from Entity.getViewVector().
+     * In Orbit Camera mode, use the rendered camera's exact look vector instead.
      */
     @Redirect(
             method = "raycastItem",
@@ -50,19 +57,72 @@ public abstract class InteracticSwivelRaycastMixin {
                     target = "Lnet/minecraft/world/entity/Entity;getViewVector(F)Lnet/minecraft/world/phys/Vec3;",
                     remap = true),
             remap = false)
-    private static Vec3 modcompat$useAuthoritativeServerRotation(Entity cameraEntity, float partialTicks) {
+    private static Vec3 modcompat$useRenderedOrbitDirection(Entity cameraEntity, float partialTicks) {
         if (cameraEntity.level().isClientSide) {
-            return cameraEntity.getViewVector(partialTicks);
+            return SwivelAimBridge.pickupRayDirection(cameraEntity, partialTicks);
         }
 
         return Vec3.directionFromRotation(cameraEntity.getXRot(), cameraEntity.getYRot());
     }
 
     /**
+     * Interactic's broad-phase entity search is built around the player's bounding box.
+     * Rebuild it around the actual camera-to-crosshair ray so targets behind or beside the
+     * player are not discarded before the narrow-phase item intersection is checked.
+     */
+    @Redirect(
+            method = "raycastItem",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/entity/projectile/ProjectileUtil;getEntityHitResult(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;D)Lnet/minecraft/world/phys/EntityHitResult;",
+                    remap = true),
+            remap = false)
+    private static EntityHitResult modcompat$raycastFromRenderedCamera(
+            Entity cameraEntity,
+            Vec3 originalStart,
+            Vec3 originalEnd,
+            AABB originalBounds,
+            Predicate<Entity> filter,
+            double maxDistance) {
+        if (!SwivelAimBridge.isPickupOrbitRayActive(cameraEntity)) {
+            return ProjectileUtil.getEntityHitResult(
+                    cameraEntity, originalStart, originalEnd, originalBounds, filter, maxDistance);
+        }
+
+        Vec3 start = SwivelAimBridge.pickupRayStart(cameraEntity, 0.0F);
+        Vec3 direction = SwivelAimBridge.pickupRayDirection(cameraEntity, 1.0F);
+        double reach = Math.sqrt(maxDistance);
+        Vec3 end = start.add(direction.scale(reach));
+        AABB bounds = new AABB(start, end).inflate(1.0D);
+
+        return ProjectileUtil.getEntityHitResult(
+                cameraEntity, start, end, bounds, filter, maxDistance);
+    }
+
+    /**
+     * Interactic measures the block-ray distance from Entity.position().
+     * During an Orbit Camera raycast, that origin must be the same rendered camera position
+     * used for item selection; otherwise the occlusion segment ends at the wrong point.
+     */
+    @Redirect(
+            method = "raycastItem",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/entity/Entity;position()Lnet/minecraft/world/phys/Vec3;",
+                    remap = true),
+            remap = false)
+    private static Vec3 modcompat$useRenderedCameraPosition(Entity cameraEntity) {
+        if (SwivelAimBridge.isPickupOrbitRayActive(cameraEntity)) {
+            return SwivelAimBridge.pickupRayStart(cameraEntity, 0.0F);
+        }
+
+        return cameraEntity.position();
+    }
+
+    /**
      * Interactic checks whether a block occludes the item after finding the item entity.
-     * Vanilla tall flowers (peony, rose bush, lilac and sunflower) use DoublePlantBlock,
-     * not TallFlowerBlock. Skip their upper and lower halves as well as tall grass,
-     * then continue the same ray. All other collision blocks still occlude the pickup.
+     * Use the same rendered camera origin/direction as the item search and skip tall, transparent
+     * plants (including both halves of peonies and rose bushes). Solid blocks remain occluders.
      */
     @Redirect(
             method = "raycastItem",
@@ -71,11 +131,11 @@ public abstract class InteracticSwivelRaycastMixin {
                     target = "Lnet/minecraft/world/entity/Entity;pick(DFZ)Lnet/minecraft/world/phys/HitResult;",
                     remap = true),
             remap = false)
-    private static HitResult modcompat$pickBlocksAlongServerRotation(
+    private static HitResult modcompat$pickBlocksAlongRenderedCamera(
             Entity cameraEntity, double distance, float partialTicks, boolean includeFluids) {
-        Vec3 start = cameraEntity.getEyePosition(partialTicks);
+        Vec3 start = SwivelAimBridge.pickupRayStart(cameraEntity, partialTicks);
         Vec3 direction = cameraEntity.level().isClientSide
-                ? cameraEntity.getViewVector(partialTicks)
+                ? SwivelAimBridge.pickupRayDirection(cameraEntity, partialTicks)
                 : Vec3.directionFromRotation(cameraEntity.getXRot(), cameraEntity.getYRot());
         Vec3 end = start.add(direction.scale(distance));
 
