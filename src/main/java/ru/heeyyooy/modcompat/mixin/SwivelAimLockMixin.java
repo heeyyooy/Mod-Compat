@@ -19,12 +19,4 @@ public abstract class SwivelAimLockMixin {
         SwivelAimBridge.tickAimLock((Entity) (Object) this);
     }
 
-    @Inject(
-            method = "attack(Lnet/minecraft/world/entity/Entity;)V",
-            at = @At("HEAD"),
-            require = 0
-    )
-    private void modcompat$alignBeforeEntityAttack(Entity target, CallbackInfo ci) {
-        SwivelAimBridge.alignPlayerToOrbitAim((Entity) (Object) this);
-    }
 }
