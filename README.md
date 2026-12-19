@@ -7,7 +7,7 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 - **Swivel + Spatial GUI** — hides the Orbit Camera crosshair in 3D interfaces.
 - **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — disables Orbit Camera and bypasses Spatial GUI for every screen while riding a FAUNA mount. Inventories, EMI recipe pages, QuestLog and other mod screens all stay in normal 2D.
 - **Swivel + Interactic Renewed** — fixes aiming and one-click pickup of dropped items with Orbit Camera.
-- **Swivel + Spell Engine (RPG Series)** — keeps spell targeting aligned with the Orbit Camera crosshair while the spell key is held. The player faces the camera aim during charge/channel updates, and charged spells refresh the server-visible rotation immediately before release.
+- **Swivel + Spell Engine (RPG Series)** — while a spell key is held, continuously turns the player model and sends the current Orbit Camera aim to the server. Movement keys remain usable in any direction without turning the model away; the lock ends on key release or spell cooldown. Normal sword attacks also align to the Orbit Camera immediately before the hit.
 - **Interactic Renewed 0.2.3 + Punchy! 3.2b** — plays Punchy's normal first-person main-hand use/interaction animation after the server confirms an item pickup, including Interactic right-click pickup and automatic pickup.
 - **Veil 4.3.2 + Spatial GUI** — guards against unmatched OpenGL debug-group pops during 3D screen rendering.
 - **Dynamic Surroundings 0.4.9** — hides the `Configure Sounds` and `Attributions` buttons from the vanilla Music & Sounds settings screen without disabling the mod or changing its sound features.
@@ -26,7 +26,7 @@ Interactic handles item pickup through its own server request and a vanilla `swi
 
 ### Swivel / Spell Engine (RPG Series) spell targeting
 
-Spell Engine refreshes the current target while a timed, charged or channeled spell is in progress. Mod Compat wraps each local-player target refresh in Swivel's temporary aim scope, so Spell Engine raycasts from the Orbit Camera direction rather than the player's movement-driven body rotation. After each refresh, the captured camera direction is applied to the player's body and sent to the server. This lets the player keep aiming forward while walking backward during a held spell key. On charged-spell release, the current camera direction is synchronized once more before Spell Engine sends its release packet. The integration uses the shared Spell Engine target pipeline, so it covers RPG Series content mods without class-specific hooks; Swivel and Spell Engine remain optional.
+Spell Engine refreshes its current target while timed, charged and channeled skills are active. Mod Compat makes each target refresh use the Orbit Camera direction, then continuously rotates the local player model and synchronizes the camera yaw/pitch with the server while the corresponding spell key is held. WASD movement does not turn the model away from the crosshair, including backward and sideways movement. The lock ends when the key is released or the spell enters cooldown. Normal entity attacks are also aligned to the Orbit Camera immediately before the hit, so sword swings use the crosshair direction. The integration uses the shared Spell Engine target pipeline and does not require class-specific RPG Series hooks; Swivel and Spell Engine remain optional.
 
 ### Veil / Spatial GUI workaround
 
@@ -105,7 +105,7 @@ MIT.
 - **Swivel + Spatial GUI** — скрывает прицел Orbit Camera в 3D-интерфейсах.
 - **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — отключает Orbit Camera и полностью исключает Spatial GUI при езде на драконе. Инвентарь, рецепты EMI, QuestLog и любые другие интерфейсы открываются в обычном 2D.
 - **Swivel + Interactic Renewed** — исправляет наведение и подбор выброшенных предметов одним нажатием ПКМ при использовании Orbit Camera.
-- **Swivel + Spell Engine (RPG Series)** — при каждом обновлении цели заклинания использует направление прицела Orbit Camera, а не поворот тела, вызванный движением. Пока клавиша навыка удерживается, персонаж остаётся направлен к прицелу даже при движении назад. Перед отпусканием заряжаемого навыка поворот дополнительно синхронизируется с сервером.
+- **Swivel + Spell Engine (RPG Series)** — пока клавиша навыка удерживается, непрерывно разворачивает модель персонажа в сторону прицела Orbit Camera и передаёт это направление серверу. WASD не разворачивает модель в сторону движения: можно идти назад или вбок, продолжая смотреть в прицел. Фиксация прекращается при отпускании клавиши или перезарядке навыка. Обычные удары мечом также предварительно выравниваются по прицелу Orbit Camera.
 - **Interactic Renewed 0.2.3 + Punchy! 3.2b** — запускает штатную анимацию взаимодействия основной рукой Punchy (как при нажатии ПКМ на кнопку) после подтверждённого сервером подбора: как при подборе через ПКМ, так и при автоматическом подборе.
 - **Veil 4.3.2 + Spatial GUI** — защищает стек OpenGL debug-групп от лишнего pop во время отрисовки 3D-интерфейса.
 - **Dynamic Surroundings 0.4.9** — скрывает кнопки `Configure Sounds` и `Attributions` в меню «Музыка и звуки», не отключая сам мод и его звуковые функции.
@@ -124,7 +124,7 @@ Interactic выполняет подбор через собственный с�
 
 ### Наведение заклинаний Swivel / Spell Engine (RPG Series)
 
-Spell Engine обновляет текущую цель во время выполнения заклинания, в том числе пока игрок удерживает клавишу заряжаемого или поддерживаемого навыка. Mod Compat оборачивает каждое такое обновление временным режимом прицеливания Swivel. Поэтому луч поиска цели использует направление Orbit Camera, а не поворот тела игрока, который может меняться из-за движения. После каждого обновления захваченное направление камеры применяется к повороту персонажа и отправляется серверу. Это позволяет смотреть вперёд и идти назад, не сбивая направление заклинания. Перед отпусканием заряжаемого навыка направление камеры повторно синхронизируется до отправки пакета выпуска. Интеграция подключена к общей системе Spell Engine и охватывает моды классов RPG Series без отдельных хуков для каждого класса. Swivel и Spell Engine остаются необязательными зависимостями.
+Spell Engine обновляет цель во время выполнения навыков с зарядкой, поддержкой и обычным временем применения. Mod Compat направляет поиск цели по Orbit Camera и непрерывно разворачивает модель игрока по текущему направлению камеры, пока удерживается клавиша навыка. Поворот синхронизируется с сервером на каждом клиентском тике. WASD не разворачивает модель от прицела: можно двигаться назад и вбок, продолжая смотреть в перекрестие. Фиксация заканчивается при отпускании клавиши или переходе навыка в перезарядку. Обычная атака по существу также предварительно разворачивает игрока по Orbit Camera, поэтому удар мечом использует направление прицела. Интеграция использует общую систему Spell Engine и не требует отдельных хуков для классов RPG Series. Swivel и Spell Engine остаются необязательными зависимостями.
 
 ### Обходной путь для Veil / Spatial GUI
 

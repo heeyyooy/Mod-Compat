@@ -5,6 +5,7 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 
@@ -132,21 +133,135 @@ public final class SwivelAimBridge {
     public static void alignPlayerToOrbitAim(Entity cameraEntity) {
         Minecraft minecraft = Minecraft.getInstance();
         if (cameraEntity == null || cameraEntity != minecraft.player
-                || !ModList.get().isLoaded("swivel")
-                || !ModList.get().isLoaded("spell_engine")
-                || !startSwivelAim()) {
+                || !ModList.get().isLoaded("swivel")) {
             return;
         }
 
-        float yaw = cameraEntity.getYRot();
-        float pitch = cameraEntity.getXRot();
-        if (!Float.isFinite(yaw) || !Float.isFinite(pitch)) {
-            endSwivelAim();
+        AimRotation aim = readOrbitAim(cameraEntity);
+        if (aim == null) {
             return;
         }
 
-        endSwivelAim();
-        sendRotationPacket(minecraft, cameraEntity, yaw, pitch);
+        applyRotation(cameraEntity, aim.yaw(), aim.pitch());
+        sendRotationPacket(minecraft, cameraEntity, aim.yaw(), aim.pitch());
+    }
+
+    /**
+     * Keeps the local player model facing Swivel's crosshair while a spell hotbar key or
+     * an entity-attack input is held. The player rotation is refreshed after vanilla movement
+     * processing, so WASD can continue to move independently while the model keeps facing aim.
+     * The lock ends immediately when the key is released or the selected spell enters cooldown.
+     */
+    public static void tickAimLock(Entity player) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (player == null || player != minecraft.player
+                || minecraft.screen != null
+                || !ModList.get().isLoaded("swivel")) {
+            return;
+        }
+
+        boolean attackHeld = minecraft.options.keyAttack.isDown()
+                && minecraft.hitResult instanceof EntityHitResult;
+        boolean spellHeld = ModList.get().isLoaded("spell_engine")
+                && isSpellHotbarKeyHeld(minecraft);
+        if (!attackHeld && !spellHeld) {
+            return;
+        }
+
+        AimRotation aim = readOrbitAim(player);
+        if (aim == null) {
+            return;
+        }
+
+        applyRotation(player, aim.yaw(), aim.pitch());
+        sendRotationPacket(minecraft, player, aim.yaw(), aim.pitch());
+    }
+
+    private static boolean isSpellHotbarKeyHeld(Minecraft minecraft) {
+        try {
+            Class<?> hotbarClass = Class.forName(
+                    "net.spell_engine.client.input.SpellHotbar",
+                    false,
+                    SwivelAimBridge.class.getClassLoader());
+            Object hotbar = hotbarClass.getField("INSTANCE").get(null);
+            Object slotsValue = hotbarClass.getField("slots").get(hotbar);
+            if (!(slotsValue instanceof Iterable<?> slots)) {
+                return false;
+            }
+
+            for (Object slot : slots) {
+                if (slot == null) {
+                    continue;
+                }
+
+                Object spell = invokeNoArg(slot, "spell");
+                if (spell == null || isSpellCoolingDown(minecraft.player, spell)) {
+                    continue;
+                }
+
+                Object keyBinding = invokeWithCompatibleArgument(
+                        slot, "getKeyBinding", minecraft.options);
+                if (keyBinding != null && isKeyDown(keyBinding)) {
+                    return true;
+                }
+            }
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            // Spell Engine is optional. Its absence must not affect vanilla sword attacks.
+        }
+        return false;
+    }
+
+    private static boolean isSpellCoolingDown(Entity player, Object spellEntry) {
+        try {
+            Object cooldownManager = invokeNoArg(player, "getCooldownManager");
+            if (cooldownManager == null) {
+                return false;
+            }
+
+            for (Method method : cooldownManager.getClass().getMethods()) {
+                if (!method.getName().equals("isCoolingDown")
+                        || method.getParameterCount() != 1
+                        || !method.getParameterTypes()[0].isInstance(spellEntry)) {
+                    continue;
+                }
+                return Boolean.TRUE.equals(method.invoke(cooldownManager, spellEntry));
+            }
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            // Treat an unavailable cooldown API as not cooling down.
+        }
+        return false;
+    }
+
+    private static boolean isKeyDown(Object keyBinding) {
+        for (String methodName : new String[]{"isDown", "isPressed"}) {
+            try {
+                Object value = keyBinding.getClass().getMethod(methodName).invoke(keyBinding);
+                if (value instanceof Boolean pressed) {
+                    return pressed;
+                }
+            } catch (ReflectiveOperationException | LinkageError ignored) {
+                // Try the alternate mapping name.
+            }
+        }
+        return false;
+    }
+
+    private static Object invokeNoArg(Object receiver, String methodName)
+            throws ReflectiveOperationException {
+        return receiver.getClass().getMethod(methodName).invoke(receiver);
+    }
+
+    private static Object invokeWithCompatibleArgument(
+            Object receiver, String methodName, Object argument)
+            throws ReflectiveOperationException {
+        for (Method method : receiver.getClass().getMethods()) {
+            if (method.getName().equals(methodName)
+                    && method.getParameterCount() == 1
+                    && method.getParameterTypes()[0].isInstance(argument)) {
+                return method.invoke(receiver, argument);
+            }
+        }
+        return null;
     }
 
     /**

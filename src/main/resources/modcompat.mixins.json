@@ -15,6 +15,7 @@
     "SpellEngineSwivelTargetMixin",
     "SpellEngineSwivelChargeMixin",
     "SpellEngineSwivelMeleeMomentumMixin",
+    "SwivelAimLockMixin",
     "VeilDebugGroupStackMixin",
     "SpatialGuiDragonRidingMixin",
     "SpatialGuiDragonRendererMixin",
