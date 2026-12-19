@@ -1,25 +1,42 @@
 package ru.heeyyooy.modcompat.compat;
 
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.List;
 
 /**
- * Gives BetterGrassify the real block context while Snappy Blocks renders an
- * animated copy. Snappy's temporary View intentionally hides nearby blocks;
- * that is correct for face exposure, but it makes BetterGrassify choose the
- * wrong side sprite. Only BetterGrassify's block-state lookups are redirected.
+ * Supplies BetterGrassify with the actual block context while Snappy Blocks
+ * renders an animated block copy.
+ *
+ * Snappy's temporary View hides neighbouring blocks to expose the moving
+ * block's faces. BetterGrassify needs the real neighbours to choose grass
+ * side sprites. Some render paths call BetterGrassify's Fabric emitQuads
+ * method, while others request vanilla BakedQuads directly. Both paths are
+ * handled here.
  */
 public final class BetterGrassifySnappyAccess {
     private static final String SNAPPY_RENDER_STATE =
             "io.github.profetgit.snappyblocks.pop.PopRenderState";
+    private static final String BETTER_GRASSIFY_MODEL =
+            "dev.ultimatchamp.bettergrass.model.BetterGrassifyBlockStateModel";
 
     private record RenderedBlock(BlockPos pos, BlockState state, BlockAndTintGetter level) {
     }
@@ -113,6 +130,216 @@ public final class BetterGrassifySnappyAccess {
                         throw exception.getCause();
                     }
                 }
+        );
+    }
+
+    /**
+     * Fallback for Snappy's vanilla BakedModel#getQuads render path. In that
+     * path BetterGrassify's emitBlockQuads transform is not necessarily called,
+     * so recreate its grass-side sprite selection on the moving model's quads.
+     */
+    public static List<BakedQuad> grassifySnappyQuads(
+            Object model,
+            BlockState modelState,
+            List<BakedQuad> originalQuads
+    ) {
+        if (model == null
+                || !BETTER_GRASSIFY_MODEL.equals(model.getClass().getName())
+                || modelState == null
+                || !modelState.is(Blocks.GRASS_BLOCK)
+                || originalQuads == null
+                || originalQuads.isEmpty()) {
+            return originalQuads;
+        }
+
+        RenderedBlock rendered = currentRenderedBlock();
+        if (rendered == null || !rendered.state().is(Blocks.GRASS_BLOCK)) {
+            return originalQuads;
+        }
+
+        BlockState textureState = sideTextureState(rendered);
+        if (textureState == null) {
+            return originalQuads;
+        }
+
+        TextureAtlasSprite targetSprite = calculateTopSprite(textureState, rendered.pos(), model.getClass().getClassLoader());
+        if (targetSprite == null) {
+            return originalQuads;
+        }
+
+        List<BakedQuad> changedQuads = null;
+        for (int i = 0; i < originalQuads.size(); i++) {
+            BakedQuad quad = originalQuads.get(i);
+            if (quad == null
+                    || quad.getDirection() == null
+                    || quad.getDirection().getAxis().isVertical()
+                    || !isFullQuad(quad)) {
+                continue;
+            }
+
+            TextureAtlasSprite sourceSprite = quad.getSprite();
+            if (sourceSprite == null || sourceSprite == targetSprite) {
+                continue;
+            }
+
+            BakedQuad replacement = remapSprite(quad, sourceSprite, targetSprite);
+            if (replacement == null) {
+                continue;
+            }
+
+            if (changedQuads == null) {
+                changedQuads = new ArrayList<>(originalQuads);
+            }
+            changedQuads.set(i, replacement);
+        }
+
+        return changedQuads == null ? originalQuads : changedQuads;
+    }
+
+    private static BlockState sideTextureState(RenderedBlock rendered) {
+        BlockPos pos = rendered.pos();
+        BlockState state = rendered.state();
+        BlockAndTintGetter level = rendered.level();
+
+        boolean snowy = state.getOptionalValue(BlockStateProperties.SNOWY).orElse(false)
+                && !level.getBlockState(pos.above()).isAir();
+
+        String mode = betterGrassMode(BETTER_GRASSIFY_MODEL.getClass().getClassLoader());
+        if ("OFF".equals(mode)) {
+            return null;
+        }
+        if ("FAST".equals(mode)) {
+            return snowy ? level.getBlockState(pos.above()) : state;
+        }
+
+        // Match BetterGrassify's FANCY canFullyConnect check.
+        for (Direction face : Direction.Plane.HORIZONTAL) {
+            BlockPos adjacentPos = pos.relative(face).below();
+            BlockState adjacent = level.getBlockState(adjacentPos);
+            BlockPos upPos = adjacentPos.above();
+            BlockState up = level.getBlockState(upPos);
+
+            if (state == adjacent
+                    && (up.isAir()
+                    || snowy
+                    || !up.isFaceSturdy(level, upPos, Direction.DOWN))) {
+                return snowy ? level.getBlockState(pos.above()) : state;
+            }
+        }
+
+        // The caller handles one requested face at a time; the matching face
+        // is selected by the more specific overload below.
+        return null;
+    }
+
+    private static String betterGrassMode(ClassLoader loader) {
+        try {
+            Class<?> configClass = Class.forName(
+                    "dev.ultimatchamp.bettergrass.config.BetterGrassifyConfig",
+                    false,
+                    loader
+            );
+            Object config = configClass.getMethod("load").invoke(null);
+            Object general = configClass.getField("general").get(config);
+            Object mode = general.getClass().getField("betterGrassMode").get(general);
+            return String.valueOf(mode);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+            return "FANCY";
+        }
+    }
+
+    private static TextureAtlasSprite calculateTopSprite(BlockState state, BlockPos pos, ClassLoader loader) {
+        try {
+            Class<?> calculator = Class.forName(
+                    "dev.ultimatchamp.bettergrass.util.SpriteCalculator",
+                    false,
+                    loader
+            );
+            Method method = calculator.getMethod(
+                    "calculateSprite",
+                    BlockState.class,
+                    Direction.class,
+                    RandomSource.class
+            );
+            return (TextureAtlasSprite) method.invoke(
+                    null,
+                    state,
+                    Direction.UP,
+                    RandomSource.create(state.getSeed(pos))
+            );
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+            try {
+                var model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
+                List<BakedQuad> topQuads = model.getQuads(
+                        state,
+                        Direction.UP,
+                        RandomSource.create(state.getSeed(pos))
+                );
+                return topQuads.isEmpty() ? null : topQuads.getFirst().getSprite();
+            } catch (LinkageError | RuntimeException ignoredAgain) {
+                return null;
+            }
+        }
+    }
+
+    private static boolean isFullQuad(BakedQuad quad) {
+        int[] vertices = quad.getVertices();
+        int stride = DefaultVertexFormat.BLOCK.getVertexSize() / Integer.BYTES;
+        int positionOffset = DefaultVertexFormat.BLOCK.getOffset(VertexFormatElement.POSITION) / Integer.BYTES;
+        if (stride <= 0 || vertices.length < stride * 4) {
+            return false;
+        }
+
+        float minY = Float.MAX_VALUE;
+        float maxY = -Float.MAX_VALUE;
+        for (int vertex = 0; vertex < 4; vertex++) {
+            float y = Float.intBitsToFloat(vertices[vertex * stride + positionOffset + 1]);
+            minY = Math.min(minY, y);
+            maxY = Math.max(maxY, y);
+        }
+
+        float tolerance = 1.0F / 16.0F;
+        return minY <= tolerance && maxY >= 1.0F - tolerance;
+    }
+
+    private static BakedQuad remapSprite(
+            BakedQuad quad,
+            TextureAtlasSprite source,
+            TextureAtlasSprite target
+    ) {
+        int[] sourceVertices = quad.getVertices();
+        int stride = DefaultVertexFormat.BLOCK.getVertexSize() / Integer.BYTES;
+        int uvOffset = DefaultVertexFormat.BLOCK.getOffset(VertexFormatElement.UV0) / Integer.BYTES;
+        if (stride <= 0 || sourceVertices.length < stride * 4 || uvOffset < 0 || uvOffset + 1 >= stride) {
+            return null;
+        }
+
+        int[] vertices = sourceVertices.clone();
+        float sourceWidth = source.getU1() - source.getU0();
+        float sourceHeight = source.getV1() - source.getV0();
+        if (sourceWidth == 0.0F || sourceHeight == 0.0F) {
+            return null;
+        }
+
+        for (int vertex = 0; vertex < 4; vertex++) {
+            int uvIndex = vertex * stride + uvOffset;
+            float oldU = Float.intBitsToFloat(vertices[uvIndex]);
+            float oldV = Float.intBitsToFloat(vertices[uvIndex + 1]);
+
+            float relativeU = (oldU - source.getU0()) / sourceWidth;
+            float relativeV = (oldV - source.getV0()) / sourceHeight;
+
+            vertices[uvIndex] = Float.floatToRawIntBits(target.getU(relativeU * 16.0F));
+            vertices[uvIndex + 1] = Float.floatToRawIntBits(target.getV(relativeV * 16.0F));
+        }
+
+        return new BakedQuad(
+                vertices,
+                quad.getTintIndex(),
+                quad.getDirection(),
+                target,
+                quad.isShade(),
+                quad.hasAmbientOcclusion()
         );
     }
 
