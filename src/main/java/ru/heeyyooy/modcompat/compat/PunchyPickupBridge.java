@@ -36,12 +36,6 @@ public final class PunchyPickupBridge {
         }
     }
 
-    public static void playHeldItemUse() {
-        if (ModList.get().isLoaded("punchy")) {
-            PunchyApiPickupCompat.playHeldItemUse();
-        }
-    }
-
     public static void resetPickupState() {
         if (ModList.get().isLoaded("punchy")) {
             PunchyApiPickupCompat.resetPickupState();
