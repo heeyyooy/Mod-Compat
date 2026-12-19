@@ -4,7 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.TallGrassBlock;
@@ -56,6 +55,22 @@ public abstract class InteracticSwivelRaycastMixin {
         // synchronizes the player's eye-to-item rotation before Interactic sends PickupPayload.
         SwivelAimBridge.end(cameraEntity, targetedItem);
         cir.setReturnValue(targetedItem);
+    }
+
+    /**
+     * Interactic measures the block-ray length from Entity.position() (feet), but Entity.pick()
+     * starts at getEyePosition(). Use the eye origin so the occlusion segment actually reaches
+     * the targeted item instead of ending short by the player's eye height.
+     */
+    @Redirect(
+            method = "raycastItem",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/entity/Entity;position()Lnet/minecraft/world/phys/Vec3;",
+                    remap = true),
+            remap = false)
+    private static Vec3 modcompat$measureOcclusionFromEyes(Entity cameraEntity) {
+        return cameraEntity.getEyePosition(1.0F);
     }
 
     /**
@@ -192,7 +207,6 @@ public abstract class InteracticSwivelRaycastMixin {
             rayStart = next;
         }
 
-        // Only report an obstruction when a real solid shape was encountered above.
         return false;
     }
 
