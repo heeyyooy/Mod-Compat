@@ -5,9 +5,11 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
+import net.minecraft.client.Minecraft;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import ru.heeyyooy.modcompat.compat.DragonFlightState;
+import ru.heeyyooy.modcompat.compat.InteracticPickupInputBridge;
 import org.slf4j.Logger;
 
 @Mod(value = ModCompat.MOD_ID, dist = Dist.CLIENT)
@@ -27,7 +29,9 @@ public final class ModCompat {
 
         // Poll independently of the mixins so mount detection is visible in latest.log
         // even if another mod changes or bypasses one of the camera/screen hooks.
-        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) ->
-                DragonFlightState.isRidingDragon());
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> {
+            DragonFlightState.isRidingDragon();
+            InteracticPickupInputBridge.tick(Minecraft.getInstance());
+        });
     }
 }
