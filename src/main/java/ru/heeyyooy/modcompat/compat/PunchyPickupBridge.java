@@ -42,20 +42,24 @@ public final class PunchyPickupBridge {
             return;
         }
 
+        ItemStack mainHand = minecraft.player.getMainHandItem();
+        boolean foodInMainHand = mainHand.has(DataComponents.FOOD);
+
+        // Publish the same main-hand use input as before. This notifies Punchy's own
+        // listeners and packs; a failure here must not prevent the food-clip fallback.
         try {
-            ItemStack mainHand = minecraft.player.getMainHandItem();
-
-            // Always publish the same main-hand use input as before. Besides the usual
-            // animation, this lets Punchy's own listeners and packs hear the interaction.
             useMethod.invoke(null, true);
-
-            if (mainHand.has(DataComponents.FOOD)) {
-                // A food-consume clip can already own the hand layer when the pickup
-                // packet arrives. Replay Punchy's resolved use clip above that layer.
-                playFoodUseClip(mainHand);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
+            LOGGER.warn("[Mod Compat] Could not publish Punchy's synthetic main-hand use input", exception);
+            if (!foodInMainHand) {
+                return;
             }
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
-            // Both mods are optional; never let a compatibility hook break packet handling.
+        }
+
+        if (foodInMainHand) {
+            // A food-consume clip can already own the hand layer when the pickup
+            // packet arrives. Replay Punchy's resolved use clip above that layer.
+            playFoodUseClip(mainHand);
         }
     }
 
