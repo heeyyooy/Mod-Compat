@@ -6,6 +6,27 @@ plugins {
 group = project.mod_group_id
 version = project.mod_version
 
+repositories {
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
+}
+
+dependencies {
+    // Punchy API is compile-only: Mod Compat still loads without Punchy installed.
+    compileOnly('maven.modrinth:8aoMKplv:aVZEe0j8') {
+        transitive = false
+    }
+}
+
 base {
     archivesName = 'Mod-Compat-NeoForge-' + project.minecraft_version
 }
