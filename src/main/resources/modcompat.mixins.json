@@ -24,6 +24,8 @@
     "SwivelServerboundMovementPacketAccessor",
     "SwivelConnectionMovementMixin",
     "SwivelPlayerAttackMixin",
+    "SwivelMountedAttackRotationMixin",
+    "SwivelMountedAttackLivingRotationMixin",
     "VeilDebugGroupStackMixin",
     "SpatialGuiDragonRidingMixin",
     "SpatialGuiDragonRendererMixin",
