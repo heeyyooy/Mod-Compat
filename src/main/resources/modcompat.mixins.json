@@ -9,6 +9,7 @@
     "DiegesisOtherAnimationsMixin",
     "InteracticPickupActionMixin",
     "InteracticPickupConfirmMixin",
+    "MinecraftUseInvoker",
     "InteracticPickupMouseMixin",
     "InteracticSwivelRaycastMixin",
     "SableSubLevelSettingsButtonMixin",
