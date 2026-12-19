@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add BetterGrassify 1.8.8 + Snappy Blocks 0.0.82 compatibility: skip Snappy's extra animated mining-pulse copy only for `minecraft:grass_block` while BetterGrassify is loaded. Keep hit particles, vanilla crack rendering, mining animations for other blocks and separate block-break effects unchanged. Both mods remain optional.
+
 - Add a second targeted guard at `PlayerAnimationRegistry.getAnimation`: when Spell Engine requests `mrpg_lib:burstcrack_cast` or `mrpg_lib:burstcrack_release`, inspect the loaded keyframe data and replace any zero-`beginTick` clip with a copied animation using `beginTick = 1`. Log the observed value so the runtime log confirms whether the override was selected or the fallback corrected it.
 - Bundle targeted resource overrides for More RPG Library Burstcrack cast and release animations, changing only `beginTick` from `0` to `1`. Spell Engine uses this field as the PlayerAnimator fade-in length, so both Burstcrack phases now use a valid one-tick fade before player-model transforms are evaluated. The optional `mrpg_lib` dependency orders Mod Compat after More RPG Library so its namespaced animation resources can override the originals; user resource packs remain separate and can still override the files.
 - Normalize zero-duration PlayerAnimator fade modifiers to one tick before they evaluate. Spell Engine derives the fade-in duration from an animation's `beginTick`; both More RPG Library Burstcrack clips (`mrpg_lib:burstcrack_cast` and `mrpg_lib:burstcrack_release`) use `beginTick = 0`. A zero-length fade divides by zero on the first frame and can propagate NaN transforms into EMF/CEM player models. The fix covers both charging and release animations without changing their keyframes.
