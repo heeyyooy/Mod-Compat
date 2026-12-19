@@ -18,6 +18,7 @@
     "SpellEngineParticleAimMixin",
     "PlayerAnimatorZeroLengthFadeMixin",
     "ForcemasterKnuckleArmPivotMixin",
+    "ForcemasterKnuckleAnimationInputMixin",
     "EMFPlayerModelResetMixin",
     "SwivelAimLockMixin",
     "SwivelServerboundMovementPacketAccessor",
