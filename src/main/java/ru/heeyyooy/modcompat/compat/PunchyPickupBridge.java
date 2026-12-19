@@ -1,9 +1,11 @@
 package ru.heeyyooy.modcompat.compat;
 
+import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
+import org.slf4j.Logger;
 
 import java.lang.reflect.Method;
 
@@ -12,6 +14,7 @@ import java.lang.reflect.Method;
  * without a compile-time dependency on Punchy.
  */
 public final class PunchyPickupBridge {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static volatile boolean lookupComplete;
     private static Method useMethod;
     private static Method clipForMethod;
@@ -41,14 +44,16 @@ public final class PunchyPickupBridge {
 
         try {
             ItemStack mainHand = minecraft.player.getMainHandItem();
-            if (mainHand.has(DataComponents.FOOD) && playFoodUseClip(mainHand)) {
-                return;
-            }
 
-            // Non-food items keep Punchy's normal API input path unchanged.
-            // Food items use the resolved "use" clip above at a priority that can
-            // replace the consume animation already occupying Punchy's main-hand layer.
+            // Always publish the same main-hand use input as before. Besides the usual
+            // animation, this lets Punchy's own listeners and packs hear the interaction.
             useMethod.invoke(null, true);
+
+            if (mainHand.has(DataComponents.FOOD)) {
+                // A food-consume clip can already own the hand layer when the pickup
+                // packet arrives. Replay Punchy's resolved use clip above that layer.
+                playFoodUseClip(mainHand);
+            }
         } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
             // Both mods are optional; never let a compatibility hook break packet handling.
         }
@@ -65,6 +70,8 @@ public final class PunchyPickupBridge {
             // This preserves the active resource pack, Mix Packs and item-specific rules.
             Object resolved = clipForMethod.invoke(null, stack, true, "use");
             if (!(resolved instanceof String clip) || clip.isBlank()) {
+                LOGGER.debug("[Mod Compat] Punchy returned no resolved main-hand use clip for food item {}",
+                        stack.getItem());
                 return false;
             }
 
@@ -76,9 +83,17 @@ public final class PunchyPickupBridge {
             // CLIP_TWO_HANDED (90) outranks Punchy's normal use/consume layer (80).
             // Protect prevents the active food-consume animation from immediately
             // taking the main-hand layer back before this one-shot interaction finishes.
-            playClipMethod.invoke(null, "modcompat", request);
-            return true;
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+            Object ticket = playClipMethod.invoke(null, "modcompat", request);
+            if (ticket instanceof Number number && number.longValue() > 0) {
+                LOGGER.debug("[Mod Compat] Forced Punchy food pickup use clip: {}", clip);
+                return true;
+            }
+
+            LOGGER.debug("[Mod Compat] Punchy declined the forced food pickup use clip {} (ticket {})",
+                    clip, ticket);
+            return false;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
+            LOGGER.warn("[Mod Compat] Could not force Punchy's food pickup use clip", exception);
             return false;
         }
     }
