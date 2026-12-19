@@ -13,7 +13,6 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 - **Dynamic Surroundings 0.4.9** — hides the `Configure Sounds` and `Attributions` buttons from the vanilla Music & Sounds settings screen without disabling the mod or changing its sound features.
 - **Sable 2.0.6** — hides the `Sub-Level Settings...` button from the vanilla Options screen without disabling Sable or its sub-level functionality.
 - **Diegesis + Deck the Fir + Hands-On + EMF** — keeps EMF player models and textures while coordinating per-player CEM animations with active Diegesis body poses.
-- **BetterGrassify 1.8.8 + Snappy Blocks 0.0.82** — keeps Snappy's full grass-block mining and break animations while preventing BetterGrassify's side texture from flickering. BetterGrassify uses the real neighbouring block states for its grass-side sprite calculation; Snappy's exposed-face rendering and animation remain enabled.
 
 ### Book of Dragons / FAUNA Engine flight compatibility
 
@@ -28,10 +27,6 @@ Interactic handles item pickup through its own server request and a vanilla `swi
 ### Swivel / Spell Engine (RPG Series) spell targeting
 
 Spell Engine refreshes its current target while timed, charged and channeled skills are active. Mod Compat makes each target refresh use the Orbit Camera direction, then continuously rotates the local player model and synchronizes the camera yaw/pitch with the server while the corresponding spell key is held. WASD movement does not turn the model away from the crosshair, including backward and sideways movement. The lock ends when the key is released or the spell enters cooldown. Normal entity attacks are also aligned to the Orbit Camera immediately before the hit, so sword swings use the crosshair direction. The integration uses the shared Spell Engine target pipeline and does not require class-specific RPG Series hooks; Swivel and Spell Engine remain optional.
-
-### BetterGrassify / Snappy Blocks mining compatibility
-
-BetterGrassify chooses the grass-block side sprite by inspecting the block state at the copy's position and its neighbours. During a break animation, the real world may already contain air at that position while Snappy is still drawing the saved grass block. Mod Compat marks Snappy's block-copy render scope and gives only BetterGrassify's sprite-selection code the saved grass-block state plus real neighbour states. Snappy's original render view still controls face exposure, culling and lighting. Its mining pulse, complete block-break animation, particles and crack overlay remain enabled. Both mods remain optional.
 
 ### Veil / Spatial GUI workaround
 
@@ -78,8 +73,6 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 - Hands-On Delight: 1.10.0 (NeoForge)
 - Entity Model Features (EMF): 3.3.12 (NeoForge 1.21.1; must expose `EMFAnimationApi.pauseAllCustomAnimationsForEntity` and `resumeAllCustomAnimationsForEntity`)
 - Entity Texture Features (ETF): 7.2.7 (NeoForge 1.21.1; present in the tested EMF setup)
-- BetterGrassify: 1.8.8 (NeoForge 1.21.1)
-- Snappy Blocks: 0.0.82 (NeoForge 1.21.1)
 
 ## Installation
 
@@ -118,7 +111,6 @@ MIT.
 - **Dynamic Surroundings 0.4.9** — скрывает кнопки `Configure Sounds` и `Attributions` в меню «Музыка и звуки», не отключая сам мод и его звуковые функции.
 - **Sable 2.0.6** — скрывает кнопку `Sub-Level Settings...` в главном меню настроек, не отключая Sable и функциональность подуровней.
 - **Diegesis + Deck the Fir + Hands-On + EMF** — сохраняет модели и текстуры игроков EMF и синхронизирует CEM-анимации с активными позами тела Diegesis.
-- **BetterGrassify 1.8.8 + Snappy Blocks 0.0.82** — сохраняет полную анимацию добычи и разрушения дёрна от Snappy Blocks, устраняя мерцание боковой текстуры BetterGrassify. Для выбора боковой текстуры BetterGrassify получает реальные состояния соседних блоков; анимация и отрисовка открывающихся граней Snappy Blocks остаются включёнными.
 
 ### Совместимость Book of Dragons / FAUNA Engine во время полёта
 
@@ -133,10 +125,6 @@ Interactic выполняет подбор через собственный с�
 ### Наведение заклинаний Swivel / Spell Engine (RPG Series)
 
 Spell Engine обновляет цель во время выполнения навыков с зарядкой, поддержкой и обычным временем применения. Mod Compat направляет поиск цели по Orbit Camera и непрерывно разворачивает модель игрока по текущему направлению камеры, пока удерживается клавиша навыка. Поворот синхронизируется с сервером на каждом клиентском тике. WASD не разворачивает модель от прицела: можно двигаться назад и вбок, продолжая смотреть в перекрестие. Фиксация заканчивается при отпускании клавиши или переходе навыка в перезарядку. Обычная атака по существу также предварительно разворачивает игрока по Orbit Camera, поэтому удар мечом использует направление прицела. Интеграция использует общую систему Spell Engine и не требует отдельных хуков для классов RPG Series. Swivel и Spell Engine остаются необязательными зависимостями.
-
-### Совместимость BetterGrassify / Snappy Blocks при добыче
-
-BetterGrassify выбирает текстуру боковой грани дёрна по состоянию блока в центре и состояниям соседей. Во время анимации разрушения в самом мире блок уже может стать воздухом, хотя Snappy продолжает рисовать сохранённое состояние дёрна. Mod Compat отмечает время отрисовки копии Snappy и передаёт только расчёту текстуры BetterGrassify сохранённое состояние дёрна вместе с реальными состояниями соседей. Исходное представление мира Snappy по-прежнему управляет открытыми гранями, их отсечением и освещением. Импульс добычи, полная анимация разрушения, частицы и текстура трещин Snappy Blocks остаются включёнными. Оба мода остаются необязательными.
 
 ### Обходной путь для Veil / Spatial GUI
 
@@ -183,8 +171,6 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 - Hands-On Delight: 1.10.0 (NeoForge)
 - Entity Model Features (EMF): 3.3.12 (NeoForge 1.21.1; необходимы методы API `EMFAnimationApi.pauseAllCustomAnimationsForEntity` и `resumeAllCustomAnimationsForEntity`)
 - Entity Texture Features (ETF): 7.2.7 (NeoForge 1.21.1; установлен в проверенной сборке с EMF)
-- BetterGrassify: 1.8.8 (NeoForge 1.21.1)
-- Snappy Blocks: 0.0.82 (NeoForge 1.21.1)
 
 ## Установка
 
