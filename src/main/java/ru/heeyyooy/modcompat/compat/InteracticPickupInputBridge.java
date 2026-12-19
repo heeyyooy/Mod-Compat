@@ -9,9 +9,8 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 /**
- * Treats one right-click press on a dropped item as a complete pickup action.
- * The lock stays active until the physical use key is released, so the same
- * held press cannot fall through and start eating/using the item in the hand.
+ * Tracks Interactic's right-click pickup input separately from automatic
+ * server-side item collection.
  */
 public final class InteracticPickupInputBridge {
     private static volatile boolean lookupComplete;
@@ -27,12 +26,28 @@ public final class InteracticPickupInputBridge {
     }
 
     /**
+     * A new physical press starts a new input action. This also handles a very
+     * fast release/re-press that could happen between two client tick events.
+     */
+    public static void onUseButtonPressed() {
+        pickupPressConsumed = false;
+        PunchyPickupBridge.clearPendingFoodUseMoment();
+    }
+
+    /** Called from the mouse input callback, immediately when RMB is released. */
+    public static void onUseButtonReleased() {
+        pickupPressConsumed = false;
+        PunchyPickupBridge.clearPendingFoodUseMoment();
+    }
+
+    /**
      * @return true when this startUseItem call belongs to a pickup press that is
      * still being held and must not start a second vanilla use action.
      */
     public static boolean shouldBlockHeldUse(Minecraft minecraft) {
         if (minecraft == null || minecraft.player == null) {
             pickupPressConsumed = false;
+            PunchyPickupBridge.clearPendingFoodUseMoment();
             return false;
         }
 
@@ -42,6 +57,7 @@ public final class InteracticPickupInputBridge {
 
         if (!minecraft.options.keyUse.isDown()) {
             pickupPressConsumed = false;
+            PunchyPickupBridge.clearPendingFoodUseMoment();
             return false;
         }
 
@@ -49,7 +65,10 @@ public final class InteracticPickupInputBridge {
     }
 
     /**
-     * Checks the same Interactic raycast before vanilla item use starts.
+     * Checks Interactic's own raycast before vanilla item use starts. When the
+     * crosshair actually targets a dropped item, the animation starts locally
+     * on this input press; automatic pickup never enters this method.
+     *
      * Interactic's own startUseItem hook remains responsible for sending its
      * normal server pickup request and cancelling the original action.
      */
@@ -79,17 +98,19 @@ public final class InteracticPickupInputBridge {
             }
 
             pickupPressConsumed = true;
+            PunchyPickupBridge.onManualPickupAttempt(minecraft);
             return true;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
             return false;
         }
     }
 
-    /** Called every client tick to release the pickup lock as soon as RMB is up. */
+    /** Tick fallback for lost focus or an input-release event missed by GLFW. */
     public static void tick(Minecraft minecraft) {
         if (pickupPressConsumed
                 && (minecraft == null || minecraft.player == null || !minecraft.options.keyUse.isDown())) {
             pickupPressConsumed = false;
+            PunchyPickupBridge.clearPendingFoodUseMoment();
         }
     }
 
