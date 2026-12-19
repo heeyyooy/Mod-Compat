@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Coordinate Spell Engine's `RELEASE` PlayerAnimator layer with EMF through EMF's pause-condition API. Pause a player's CEM animation only while a release/weapon-skill animation is active (including RPG Series Swift Strikes and Cleave), then resume automatically after the animation blend-out. EMF, ETF and Spell Engine remain optional.
+
 - Replace the food-specific pickup path with one unified manual-pickup transaction. Every targeted Interactic pickup starts the same Punchy interaction clip immediately, regardless of which item was in the hand when RMB was pressed or which item was just dropped.
 - Keep the matching item-entity ID and physical RMB-press ID until the server confirms that exact item was collected by the local player. Releasing RMB no longer discards an in-flight pickup acknowledgement, and a later click cannot inherit the earlier press.
 - Start food or drink use only when both independent events have occurred: the exact targeted pickup was confirmed by the server, and Punchy reported the pickup clip's normal `finish` phase. A replaced or stopped clip never triggers eating.
