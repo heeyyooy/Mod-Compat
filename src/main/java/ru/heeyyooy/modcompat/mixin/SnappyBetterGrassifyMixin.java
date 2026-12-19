@@ -1,6 +1,5 @@
 package ru.heeyyooy.modcompat.mixin;
 
-import net.minecraft.world.level.BlockAndTintGetter;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -26,6 +25,6 @@ public abstract class SnappyBetterGrassifyMixin {
     private BlockAndTintGetter modcompat$useRealNeighboursForGrassTexture(
             BlockAndTintGetter world
     ) {
-        return BetterGrassifySnappyAccess.preserveRealNeighborStates(world);
+        return BetterGrassifySnappyAccess.worldForGrassify(world);
     }
 }
