@@ -57,6 +57,50 @@ public final class SwivelAimBridge {
         PICKUP_ACTION.remove();
     }
 
+    /**
+     * True only while Interactic's raycast is executing inside the temporary Swivel aim scope.
+     * The rendered camera, rather than the player's eye position, is the source of the visible
+     * crosshair ray in Orbit Camera.
+     */
+    public static boolean isPickupOrbitRayActive(Entity cameraEntity) {
+        Minecraft minecraft = Minecraft.getInstance();
+        return Boolean.TRUE.equals(AIM_STARTED.get())
+                && cameraEntity != null
+                && cameraEntity == minecraft.player;
+    }
+
+    /** Returns the actual rendered camera position for Orbit Camera item targeting. */
+    public static Vec3 pickupRayStart(Entity cameraEntity, float partialTicks) {
+        if (!isPickupOrbitRayActive(cameraEntity)) {
+            return cameraEntity.getEyePosition(partialTicks);
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+        var camera = minecraft.gameRenderer.getMainCamera();
+        if (camera.isInitialized() && camera.getEntity() == cameraEntity) {
+            return camera.getPosition();
+        }
+
+        return cameraEntity.getEyePosition(partialTicks);
+    }
+
+    /** Returns the actual rendered camera direction for Orbit Camera item targeting. */
+    public static Vec3 pickupRayDirection(Entity cameraEntity, float partialTicks) {
+        if (!isPickupOrbitRayActive(cameraEntity)) {
+            return cameraEntity.getViewVector(partialTicks);
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+        var camera = minecraft.gameRenderer.getMainCamera();
+        if (camera.isInitialized() && camera.getEntity() == cameraEntity) {
+            var look = camera.getLookVector();
+            return new Vec3(look.x(), look.y(), look.z());
+        }
+
+        return cameraEntity.getViewVector(partialTicks);
+    }
+
+    /** Starts a new Interactic raycast using Swivel's Orbit Camera aim. */
     public static void begin(Entity cameraEntity) {
         AIM_STARTED.remove();
 
