@@ -13,8 +13,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * AbstractFadeModifier then evaluates (time + tickDelta) / length, which is 0 / 0
  * on the first frame and propagates NaN into player-model transforms consumed by EMF.
  *
- * A zero-length fade is already complete: return full progress and apply the animation
- * without blending. Positive-duration fades keep PlayerAnimator's original behavior.
+ * A zero-length fade is already complete: return progress above one so PlayerAnimator
+ * skips the fade interpolation and applies the animation directly. Positive-duration fades
+ * keep PlayerAnimator's original behavior.
  */
 @Pseudo
 @Mixin(targets = "dev.kosmx.playerAnim.api.layered.modifier.AbstractFadeModifier", remap = false)
@@ -31,7 +32,7 @@ public abstract class PlayerAnimatorZeroLengthFadeMixin {
     )
     private void modcompat$avoidZeroLengthFadeNaN(float tickDelta, CallbackInfoReturnable<Float> cir) {
         if (this.length <= 0) {
-            cir.setReturnValue(1.0F);
+            cir.setReturnValue(Float.POSITIVE_INFINITY);
         }
     }
 }
