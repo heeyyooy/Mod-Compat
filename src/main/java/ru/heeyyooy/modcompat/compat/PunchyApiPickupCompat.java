@@ -17,9 +17,7 @@ final class PunchyApiPickupCompat {
 
     static void register() {
         PunchyApi.onMoment("modcompat/interactic_pickup", "", moment -> {
-            if (cancelFoodPickupUseMoment
-                    && "use".equals(moment.name())
-                    && "MAIN_HAND".equals(moment.hand().name())) {
+            if (cancelFoodPickupUseMoment && "use".equals(moment.name())) {
                 // Interactic cancels the real use action at this input point.
                 // Cancel only Punchy's matching food-use moment so the pickup
                 // gesture can play instead of being mistaken for eating.
