@@ -24,6 +24,12 @@ public final class PunchyPickupBridge {
         return PunchyApiPickupCompat.playPickupInteraction(itemEntityId, pressId);
     }
 
+    public static void stopManualPickupAnimation(long ticket) {
+        if (ModList.get().isLoaded("punchy")) {
+            PunchyApiPickupCompat.stopPickupInteraction(ticket);
+        }
+    }
+
     public static void suppressPickupUseMoment() {
         if (ModList.get().isLoaded("punchy")) {
             PunchyApiPickupCompat.suppressPickupUseMoment();

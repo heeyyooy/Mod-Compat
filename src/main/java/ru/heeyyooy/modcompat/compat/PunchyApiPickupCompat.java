@@ -37,7 +37,9 @@ final class PunchyApiPickupCompat {
                 return;
             }
 
-            if ("finish".equals(event.phase())) {
+            if ("start".equals(event.phase())) {
+                InteracticPickupInputBridge.onPickupAnimationStarted(event.ticket());
+            } else if ("finish".equals(event.phase())) {
                 PICKUP_TICKETS.remove(event.ticket());
                 InteracticPickupInputBridge.onPickupAnimationFinished(event.ticket());
             } else if ("stop".equals(event.phase())) {
@@ -48,8 +50,8 @@ final class PunchyApiPickupCompat {
     }
 
     static long playPickupInteraction(int itemEntityId, long pressId) {
-        // Start the same interaction clip for every held-item type. The clip is
-        // deliberately independent of the stack present when RMB was pressed.
+        // Keep the intended slow interaction timing, but do not protect the clip:
+        // a new food/use action must be allowed to start immediately.
         long ticket = PunchyApi.playClip(
                 "modcompat",
                 PunchyApi.ClipRequest.named("interact")
@@ -59,15 +61,20 @@ final class PunchyApiPickupCompat {
                         .blendOut(0.08F)
                         .priority(PunchyApi.CLIP_TWO_HANDED)
                         .kick(false)
-                        .protect(true));
+                        .protect(false));
 
         if (ticket == 0L) {
-            LOGGER.warn("[Mod Compat] Punchy did not accept the manual pickup interaction clip. "
-                    + "The held use input will remain blocked until RMB is released.");
+            LOGGER.warn("[Mod Compat] Punchy did not accept the manual pickup interaction clip.");
         } else {
             PICKUP_TICKETS.put(ticket, new PickupTicket(itemEntityId, pressId));
         }
         return ticket;
+    }
+
+    static void stopPickupInteraction(long ticket) {
+        if (PICKUP_TICKETS.containsKey(ticket)) {
+            PunchyApi.stopClip("modcompat", ticket);
+        }
     }
 
     static void suppressPickupUseMoment() {

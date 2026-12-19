@@ -1,13 +1,9 @@
 package ru.heeyyooy.modcompat.compat;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.UseAnim;
 import net.neoforged.fml.ModList;
 
 import java.lang.reflect.Field;
@@ -15,18 +11,20 @@ import java.lang.reflect.Method;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Coordinates a manual Interactic pickup as one input transaction:
- * the local raycast starts the pickup animation immediately, the server packet
- * confirms that exact item was collected, and only a normally finished
- * animation may pass the still-held use input on to food or drink.
+ * Connects Interactic's manual right-click pickup to Punchy's interaction clip.
+ * Only the physical press that picked up an item is consumed. A later press is
+ * passed straight through to Minecraft, even if the pickup clip is still playing.
  */
 public final class InteracticPickupInputBridge {
     private static final long PENDING_PICKUP_TIMEOUT_TICKS = 100L;
+    private static final int MAX_PICKUP_ANIMATION_RETRIES = 20;
 
     private static volatile boolean lookupComplete;
     private static Method getConfigMethod;
@@ -46,15 +44,17 @@ public final class InteracticPickupInputBridge {
     private InteracticPickupInputBridge() {
     }
 
-    /** Starts a distinct physical RMB press without discarding earlier server acknowledgements. */
+    /** Starts a new physical RMB press and ends any leftover pickup animation from the previous press. */
     public static void onUseButtonPressed() {
-        activePressId = ++pressSequence;
+        long newPressId = ++pressSequence;
+        cancelPendingPickupsFromPreviousPress(newPressId);
+        activePressId = newPressId;
         PunchyPickupBridge.clearPickupUseMomentSuppression();
     }
 
     /**
-     * Releasing RMB ends the input gesture, but a manual pickup request remains
-     * alive until its matching server acknowledgement arrives.
+     * Releasing RMB ends the input lock immediately. The pickup animation may
+     * continue, but it no longer delays or replays the next use action.
      */
     public static void onUseButtonReleased() {
         if (blockedPressId == activePressId) {
@@ -64,10 +64,7 @@ public final class InteracticPickupInputBridge {
         PunchyPickupBridge.clearPickupUseMomentSuppression();
     }
 
-    /**
-     * Prevents repeated startUseItem calls from turning the pickup hold into
-     * an eating action while this same physical press is awaiting completion.
-     */
+    /** Prevents the same held press from falling through into a second use action. */
     public static boolean shouldBlockHeldUse(Minecraft minecraft) {
         if (minecraft == null || minecraft.player == null) {
             activePressId = 0L;
@@ -89,8 +86,8 @@ public final class InteracticPickupInputBridge {
 
     /**
      * Captures the exact dropped item targeted by Interactic's raycast.
-     * The same Punchy interaction clip is started for every held-item type;
-     * this deliberately does not inspect the current hand at input time.
+     * The pickup clip is retried if Punchy rejects it while its equip animation
+     * still owns the hand. A new physical press cancels that retry.
      */
     public static boolean markPickupPressIfTargeted(Minecraft minecraft) {
         if (minecraft == null
@@ -127,33 +124,20 @@ public final class InteracticPickupInputBridge {
                     .computeIfAbsent(itemEntity.getId(), ignored -> new ArrayDeque<>())
                     .addLast(pending);
 
-            // Lock only this physical press. Releasing and pressing again is a new action.
+            // Consume only this physical press; release immediately unlocks the next one.
             blockedPressId = pressId;
 
-            // Interactic cancels the real use action, but Punchy can independently
-            // see the same RMB input. Suppress that one use moment so it cannot start
-            // eating before the pickup interaction clip.
+            // Interactic cancels Minecraft's use action, but Punchy can independently
+            // see the same input. Cancel only that pickup press's parallel use moment.
             PunchyPickupBridge.suppressPickupUseMoment();
-
-            long ticket = PunchyPickupBridge.playManualPickupAnimation(itemEntity.getId(), pressId);
-            pending.ticket = ticket;
-            if (ticket == 0L) {
-                // No clip was accepted, so this press must never auto-transition to eating.
-                pending.animationAborted = true;
-                removePendingPickup(pending);
-            } else {
-                PENDING_BY_TICKET.put(ticket, pending);
-            }
+            startPickupAnimation(pending);
             return true;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
             return false;
         }
     }
 
-    /**
-     * The take-item packet is an acknowledgement only. It must match both the
-     * item ID captured by the local raycast and the local player as collector.
-     */
+    /** Confirms that the server collected the exact item targeted by the local pickup click. */
     public static void onServerConfirmedPickup(int itemEntityId, int collectorEntityId) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.player.getId() != collectorEntityId) {
@@ -169,28 +153,42 @@ public final class InteracticPickupInputBridge {
         if (queue.isEmpty()) {
             PENDING_BY_ENTITY.remove(itemEntityId);
         }
-        if (pending == null) {
+        if (pending == null || pending.cancelled) {
             return;
         }
 
         pending.pickupConfirmed = true;
-        tryCompletePickup(pending, minecraft);
+        if (pending.retryPending) {
+            retryPickupAnimation(pending);
+        }
     }
 
-    /** Called only for Punchy's normal "finish" event for this exact clip ticket. */
+    /** Punchy's start event distinguishes an accepted clip from one rejected by an active equip clip. */
+    public static void onPickupAnimationStarted(long ticket) {
+        PendingPickup pending = PENDING_BY_TICKET.get(ticket);
+        if (pending == null) {
+            return;
+        }
+
+        pending.animationStarted = true;
+        removeFromEntityQueue(pending);
+    }
+
+    /** Removes a successfully completed pickup clip. No food-use action is triggered here. */
     public static void onPickupAnimationFinished(long ticket) {
         PendingPickup pending = PENDING_BY_TICKET.remove(ticket);
         if (pending == null) {
             return;
         }
 
-        pending.animationFinished = true;
-        tryCompletePickup(pending, Minecraft.getInstance());
+        pending.ticket = 0L;
+        removeFromEntityQueue(pending);
     }
 
     /**
-     * A stopped/replaced clip is not a successful pickup animation completion.
-     * Keep the held-use lock until RMB is released; never start food use here.
+     * A stop before the clip's start means Punchy rejected it (commonly because
+     * the equip animation still owns the hand). Retry only after server pickup
+     * confirmation. A clip that already started is never replayed.
      */
     public static void onPickupAnimationStopped(long ticket) {
         PendingPickup pending = PENDING_BY_TICKET.remove(ticket);
@@ -198,8 +196,16 @@ public final class InteracticPickupInputBridge {
             return;
         }
 
-        pending.animationAborted = true;
-        removePendingPickup(pending);
+        pending.ticket = 0L;
+        if (pending.cancelled || pending.animationStarted) {
+            removeFromEntityQueue(pending);
+            return;
+        }
+
+        pending.retryPending = true;
+        if (pending.pickupConfirmed) {
+            retryPickupAnimation(pending);
+        }
     }
 
     /** Client-tick cleanup for failed pickup requests and lost input focus. */
@@ -223,108 +229,92 @@ public final class InteracticPickupInputBridge {
             PunchyPickupBridge.clearPickupUseMomentSuppression();
         }
 
-        Iterator<Map.Entry<Integer, ArrayDeque<PendingPickup>>> entries =
-                PENDING_BY_ENTITY.entrySet().iterator();
-        while (entries.hasNext()) {
-            ArrayDeque<PendingPickup> queue = entries.next().getValue();
-            Iterator<PendingPickup> pendingIterator = queue.iterator();
-            while (pendingIterator.hasNext()) {
-                PendingPickup pending = pendingIterator.next();
-                if (clientTick - pending.createdTick > PENDING_PICKUP_TIMEOUT_TICKS) {
-                    pendingIterator.remove();
-                    PENDING_BY_TICKET.remove(pending.ticket);
-                    // Do not turn a failed/late pickup attempt into item use while
-                    // the original RMB press is still held. The lock ends on release.
-                }
-            }
-            if (queue.isEmpty()) {
-                entries.remove();
-            }
-        }
-
-        // The hand can change on a hotbar-scroll event in the same short window
-        // as the pickup acknowledgement. Keep the completed transaction until
-        // that input has settled, and re-check the live hand each client tick.
-        List<PendingPickup> ready = new ArrayList<>();
+        Set<PendingPickup> expired = new HashSet<>();
         for (ArrayDeque<PendingPickup> queue : PENDING_BY_ENTITY.values()) {
             for (PendingPickup pending : queue) {
-                if (pending.pickupConfirmed && pending.animationFinished && !pending.animationAborted) {
-                    ready.add(pending);
+                if (clientTick - pending.createdTick > PENDING_PICKUP_TIMEOUT_TICKS) {
+                    expired.add(pending);
                 }
             }
         }
-        for (PendingPickup pending : ready) {
-            tryCompletePickup(pending, minecraft);
+        for (PendingPickup pending : PENDING_BY_TICKET.values()) {
+            if (clientTick - pending.createdTick > PENDING_PICKUP_TIMEOUT_TICKS) {
+                expired.add(pending);
+            }
+        }
+
+        for (PendingPickup pending : expired) {
+            if (pending.ticket != 0L) {
+                PunchyPickupBridge.stopManualPickupAnimation(pending.ticket);
+            }
+            removePendingPickup(pending);
         }
     }
 
-    private static void tryCompletePickup(PendingPickup pending, Minecraft minecraft) {
-        if (pending.animationAborted
+    private static void startPickupAnimation(PendingPickup pending) {
+        long ticket = PunchyPickupBridge.playManualPickupAnimation(
+                pending.itemEntityId,
+                pending.pressId);
+        if (ticket == 0L) {
+            removePendingPickup(pending);
+            return;
+        }
+
+        pending.ticket = ticket;
+        pending.retryPending = false;
+        PENDING_BY_TICKET.put(ticket, pending);
+    }
+
+    private static void retryPickupAnimation(PendingPickup pending) {
+        if (pending.cancelled
+                || pending.animationStarted
                 || !pending.pickupConfirmed
-                || !pending.animationFinished) {
-            return;
-        }
-
-        // Only the same uninterrupted physical press may flow into item use.
-        // A release/re-press is a separate action and must not be consumed here.
-        if (minecraft == null
-                || minecraft.player == null
-                || minecraft.gameMode == null
-                || activePressId != pending.pressId
-                || !minecraft.options.keyUse.isDown()) {
+                || clientTick - pending.createdTick > PENDING_PICKUP_TIMEOUT_TICKS
+                || pending.retryAttempts >= MAX_PICKUP_ANIMATION_RETRIES) {
             removePendingPickup(pending);
-            if (blockedPressId == pending.pressId) {
-                blockedPressId = 0L;
-            }
             return;
         }
 
-        if (minecraft.screen != null || minecraft.player.isUsingItem()) {
-            removePendingPickup(pending);
-            if (blockedPressId == pending.pressId) {
-                blockedPressId = 0L;
-            }
-            return;
-        }
-
-        ItemStack mainHand = minecraft.player.getMainHandItem();
-        if (!isFoodOrDrink(mainHand)) {
-            // Do not guess from the hand at the original click. Wait for the
-            // current hotbar selection while the same RMB press is still held.
-            return;
-        }
-
-        removePendingPickup(pending);
-        if (blockedPressId == pending.pressId) {
-            blockedPressId = 0L;
-        }
-
-        // Bypass Minecraft.startUseItem so Interactic cannot reinterpret the
-        // resumed food use as another dropped-item pickup. GameMode still runs
-        // the normal local item-use prediction and sends the use packet.
-        PunchyPickupBridge.clearPickupUseMomentSuppression();
-        minecraft.gameMode.useItem(minecraft.player, InteractionHand.MAIN_HAND);
+        pending.retryAttempts++;
+        startPickupAnimation(pending);
     }
 
-    private static boolean isFoodOrDrink(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return false;
+    private static void cancelPendingPickupsFromPreviousPress(long newPressId) {
+        Set<PendingPickup> previous = new HashSet<>(PENDING_BY_TICKET.values());
+        for (ArrayDeque<PendingPickup> queue : PENDING_BY_ENTITY.values()) {
+            previous.addAll(queue);
         }
 
-        UseAnim animation = stack.getUseAnimation();
-        return animation == UseAnim.EAT || animation == UseAnim.DRINK;
+        for (PendingPickup pending : previous) {
+            if (pending.pressId == newPressId) {
+                continue;
+            }
+
+            pending.cancelled = true;
+            if (pending.ticket != 0L) {
+                PunchyPickupBridge.stopManualPickupAnimation(pending.ticket);
+            }
+            removePendingPickup(pending);
+        }
     }
 
     private static void removePendingPickup(PendingPickup pending) {
-        ArrayDeque<PendingPickup> queue = PENDING_BY_ENTITY.get(pending.itemEntityId);
-        if (queue != null) {
-            queue.remove(pending);
-            if (queue.isEmpty()) {
-                PENDING_BY_ENTITY.remove(pending.itemEntityId);
-            }
-        }
+        removeFromEntityQueue(pending);
         if (pending.ticket != 0L) {
             PENDING_BY_TICKET.remove(pending.ticket);
+            pending.ticket = 0L;
+        }
+    }
+
+    private static void removeFromEntityQueue(PendingPickup pending) {
+        ArrayDeque<PendingPickup> queue = PENDING_BY_ENTITY.get(pending.itemEntityId);
+        if (queue == null) {
+            return;
+        }
+
+        queue.remove(pending);
+        if (queue.isEmpty()) {
+            PENDING_BY_ENTITY.remove(pending.itemEntityId);
         }
     }
 
@@ -394,9 +384,11 @@ public final class InteracticPickupInputBridge {
         private final long pressId;
         private final long createdTick;
         private long ticket;
+        private int retryAttempts;
         private boolean pickupConfirmed;
-        private boolean animationFinished;
-        private boolean animationAborted;
+        private boolean animationStarted;
+        private boolean retryPending;
+        private boolean cancelled;
 
         private PendingPickup(int itemEntityId, long pressId, long createdTick) {
             this.itemEntityId = itemEntityId;
