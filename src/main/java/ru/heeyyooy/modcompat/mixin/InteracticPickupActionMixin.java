@@ -19,18 +19,16 @@ public abstract class InteracticPickupActionMixin {
     private void modcompat$beginPickupAction(CallbackInfo ci) {
         Minecraft minecraft = (Minecraft) (Object) this;
 
-        SwivelAimBridge.beginPickupAction();
-
         if (InteracticPickupInputBridge.shouldBlockHeldUse(minecraft)) {
-            SwivelAimBridge.endPickupAction();
             ci.cancel();
             return;
         }
 
-        // Probe with Interactic's own raycast before vanilla can begin using food.
-        // The probe runs the Swivel raycast hook, so restore the pickup scope for
-        // Interactic's original raycast later in this same startUseItem call.
+        // Probe without the pickup scope first: its own raycast may use Swivel,
+        // but must not send a second aim sync before Interactic's real pickup raycast.
         InteracticPickupInputBridge.markPickupPressIfTargeted(minecraft);
+
+        // Mark only Interactic's actual raycast below, which performs the pickup.
         SwivelAimBridge.beginPickupAction();
     }
 
