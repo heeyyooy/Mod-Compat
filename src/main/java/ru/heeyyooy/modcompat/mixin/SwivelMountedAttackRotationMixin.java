@@ -8,22 +8,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
 
 /**
- * Prevents Swivel or another client hook from changing the mounted rider's body rotation
- * while the player is actively attacking the entity under the Orbit Camera crosshair.
+ * Captures the pre-aim rider and horse headings before Swivel changes the rider rotation.
+ * The rotation itself is deliberately allowed so the rider can face a side target.
  */
 @Mixin(Entity.class)
 public abstract class SwivelMountedAttackRotationMixin {
-    @Inject(method = "setYRot(F)V", at = @At("HEAD"), cancellable = true, require = 0)
-    private void modcompat$keepMountedRiderYaw(float yaw, CallbackInfo ci) {
-        if (SwivelAimBridge.shouldSuppressMountedAttackRotation((Entity) (Object) this)) {
-            ci.cancel();
-        }
+    @Inject(method = "setYRot(F)V", at = @At("HEAD"), require = 0)
+    private void modcompat$captureHeadingBeforeYawChange(float yaw, CallbackInfo ci) {
+        SwivelAimBridge.captureMountedAttackHeading((Entity) (Object) this);
     }
 
-    @Inject(method = "setXRot(F)V", at = @At("HEAD"), cancellable = true, require = 0)
-    private void modcompat$keepMountedRiderPitch(float pitch, CallbackInfo ci) {
-        if (SwivelAimBridge.shouldSuppressMountedAttackRotation((Entity) (Object) this)) {
-            ci.cancel();
-        }
+    @Inject(method = "setXRot(F)V", at = @At("HEAD"), require = 0)
+    private void modcompat$captureHeadingBeforePitchChange(float pitch, CallbackInfo ci) {
+        SwivelAimBridge.captureMountedAttackHeading((Entity) (Object) this);
     }
 }
