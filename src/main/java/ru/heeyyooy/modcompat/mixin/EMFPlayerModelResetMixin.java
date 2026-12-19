@@ -29,29 +29,16 @@ import java.util.Map;
 @Pseudo
 @Mixin(targets = "traben.entity_model_features.models.animation.state.EMFEntityRenderState", remap = false)
 public interface EMFPlayerModelResetMixin {
-    @Unique
-    Logger modcompat$LOGGER = LogUtils.getLogger();
-
-    @Unique
-    boolean modcompat$resetAccessInitialized = false;
-
-    @Unique
-    boolean modcompat$resetAccessFailed = false;
-
-    @Unique
-    Method modcompat$emfEntityMethod = null;
-
-    @Unique
-    Method modcompat$typeStringMethod = null;
-
-    @Unique
-    Method modcompat$getManagerMethod = null;
-
-    @Unique
-    Field modcompat$rootsField = null;
-
-    @Unique
-    Method modcompat$resetRootMethod = null;
+    class ResetAccess {
+        static final Logger LOGGER = LogUtils.getLogger();
+        static boolean initialized;
+        static boolean failureLogged;
+        static Method emfEntityMethod;
+        static Method typeStringMethod;
+        static Method getManagerMethod;
+        static Field rootsField;
+        static Method resetRootMethod;
+    }
 
     @Inject(method = "activate(Z)V", at = @At("TAIL"), remap = false, require = 0)
     default void modcompat$resetPlayerCemPartsBeforePackAnimation(boolean inMount, CallbackInfo ci) {
@@ -61,23 +48,23 @@ public interface EMFPlayerModelResetMixin {
 
         try {
             Object state = this;
-            modcompat$initializeResetAccess(state);
-            if (modcompat$resetAccessFailed) {
+            modcompat$initializeResetAccess();
+            if (ResetAccess.failureLogged) {
                 return;
             }
 
-            Object entity = modcompat$emfEntityMethod.invoke(state);
+            Object entity = ResetAccess.emfEntityMethod.invoke(state);
             if (!(entity instanceof Player)) {
                 return;
             }
 
-            Object typeStringValue = modcompat$typeStringMethod.invoke(state);
+            Object typeStringValue = ResetAccess.typeStringMethod.invoke(state);
             if (!(typeStringValue instanceof String typeString)) {
                 return;
             }
 
-            Object manager = modcompat$getManagerMethod.invoke(null);
-            Object rootsObject = modcompat$rootsField.get(manager);
+            Object manager = ResetAccess.getManagerMethod.invoke(null);
+            Object rootsObject = ResetAccess.rootsField.get(manager);
             if (!(rootsObject instanceof Map<?, ?> rootsByType)) {
                 return;
             }
@@ -88,26 +75,33 @@ public interface EMFPlayerModelResetMixin {
             }
 
             for (Object root : iterable) {
-                if (root != null) {
-                    modcompat$resetRootMethod.invoke(root);
+                if (root == null) {
+                    continue;
                 }
+
+                Method resetMethod = ResetAccess.resetRootMethod;
+                if (resetMethod == null || !resetMethod.getDeclaringClass().isInstance(root)) {
+                    resetMethod = root.getClass().getMethod("resetVanillaPartsToDefaults");
+                    ResetAccess.resetRootMethod = resetMethod;
+                }
+                resetMethod.invoke(root);
             }
         } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
-            if (!modcompat$resetAccessFailed) {
-                modcompat$resetAccessFailed = true;
-                modcompat$LOGGER.warn("[Mod Compat] Could not reset EMF player CEM parts before Forcemaster animation rendering; leaving EMF behavior unchanged.", exception);
+            if (!ResetAccess.failureLogged) {
+                ResetAccess.failureLogged = true;
+                ResetAccess.LOGGER.warn("[Mod Compat] Could not reset EMF player CEM parts before Forcemaster animation rendering; leaving EMF behavior unchanged.", exception);
             }
         }
     }
 
     @Unique
-    private void modcompat$initializeResetAccess(Object state) throws ReflectiveOperationException {
-        if (modcompat$resetAccessInitialized) {
+    private static void modcompat$initializeResetAccess() throws ReflectiveOperationException {
+        if (ResetAccess.initialized || ResetAccess.failureLogged) {
             return;
         }
 
-        synchronized (EMFPlayerModelResetMixin.class) {
-            if (modcompat$resetAccessInitialized || modcompat$resetAccessFailed) {
+        synchronized (ResetAccess.class) {
+            if (ResetAccess.initialized || ResetAccess.failureLogged) {
                 return;
             }
 
@@ -115,36 +109,11 @@ public interface EMFPlayerModelResetMixin {
                     "traben.entity_model_features.models.animation.state.EMFEntityRenderState");
             Class<?> managerClass = Class.forName("traben.entity_model_features.EMFManager");
 
-            modcompat$emfEntityMethod = stateClass.getMethod("emfEntity");
-            modcompat$typeStringMethod = stateClass.getMethod("typeString");
-            modcompat$getManagerMethod = managerClass.getMethod("getInstance");
-            modcompat$rootsField = managerClass.getField("rootPartsPerEntityTypeForVariation");
-
-            Object manager = modcompat$getManagerMethod.invoke(null);
-            Object rootsObject = modcompat$rootsField.get(manager);
-            if (rootsObject instanceof Map<?, ?> rootsByType) {
-                for (Object roots : rootsByType.values()) {
-                    if (roots instanceof Iterable<?> iterable) {
-                        for (Object root : iterable) {
-                            if (root != null) {
-                                modcompat$resetRootMethod = root.getClass().getMethod("resetVanillaPartsToDefaults");
-                                break;
-                            }
-                        }
-                    }
-                    if (modcompat$resetRootMethod != null) {
-                        break;
-                    }
-                }
-            }
-
-            if (modcompat$resetRootMethod == null) {
-                // The EMF model may not have loaded yet. Resolve the reset method lazily
-                // from the first player's roots instead of treating this as a hard failure.
-                modcompat$resetRootMethod = null;
-            }
-
-            modcompat$resetAccessInitialized = true;
+            ResetAccess.emfEntityMethod = stateClass.getMethod("emfEntity");
+            ResetAccess.typeStringMethod = stateClass.getMethod("typeString");
+            ResetAccess.getManagerMethod = managerClass.getMethod("getInstance");
+            ResetAccess.rootsField = managerClass.getField("rootPartsPerEntityTypeForVariation");
+            ResetAccess.initialized = true;
         }
     }
 }
