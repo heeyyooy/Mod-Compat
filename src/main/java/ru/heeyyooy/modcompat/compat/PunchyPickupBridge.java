@@ -1,13 +1,10 @@
 package ru.heeyyooy.modcompat.compat;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.UseAnim;
 import net.neoforged.fml.ModList;
 
 /**
- * Starts Punchy's first-person interaction animation only for a local
- * Interactic right-click pickup attempt aimed at a dropped item.
+ * Connects confirmed manual Interactic pickup actions to Punchy's interaction
+ * and use-input API without making Punchy a required dependency.
  */
 public final class PunchyPickupBridge {
     private PunchyPickupBridge() {
@@ -19,23 +16,35 @@ public final class PunchyPickupBridge {
         }
     }
 
-    public static long onManualPickupAttempt(Minecraft minecraft) {
-        if (!ModList.get().isLoaded("interactic") || !ModList.get().isLoaded("punchy")
-                || minecraft == null || minecraft.player == null) {
+    public static long playManualPickupAnimation(int itemEntityId, long pressId) {
+        if (!ModList.get().isLoaded("interactic") || !ModList.get().isLoaded("punchy")) {
             return 0L;
         }
 
-        ItemStack mainHand = minecraft.player.getMainHandItem();
-        UseAnim useAnimation = mainHand.getUseAnimation();
-        boolean consumable = useAnimation == UseAnim.EAT || useAnimation == UseAnim.DRINK;
-
-        // Called from the local targeted input, not from an automatic pickup packet.
-        return PunchyApiPickupCompat.play(consumable);
+        return PunchyApiPickupCompat.playPickupInteraction(itemEntityId, pressId);
     }
 
-    public static void clearPendingFoodUseMoment() {
+    public static void suppressPickupUseMoment() {
         if (ModList.get().isLoaded("punchy")) {
-            PunchyApiPickupCompat.clearPendingFoodUseMoment();
+            PunchyApiPickupCompat.suppressPickupUseMoment();
+        }
+    }
+
+    public static void clearPickupUseMomentSuppression() {
+        if (ModList.get().isLoaded("punchy")) {
+            PunchyApiPickupCompat.clearPickupUseMomentSuppression();
+        }
+    }
+
+    public static void playHeldItemUse() {
+        if (ModList.get().isLoaded("punchy")) {
+            PunchyApiPickupCompat.playHeldItemUse();
+        }
+    }
+
+    public static void resetPickupState() {
+        if (ModList.get().isLoaded("punchy")) {
+            PunchyApiPickupCompat.resetPickupState();
         }
     }
 }
