@@ -4,52 +4,52 @@ import com.mojang.logging.LogUtils;
 import org.slf4j.Logger;
 import punchy.api.PunchyApi;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * Punchy API v3 integration. Kept in its own class so Punchy remains optional
  * at runtime even though this class compiles against the public API.
  */
 final class PunchyApiPickupCompat {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static volatile boolean cancelFoodPickupUseMoment;
-    private static volatile long foodPickupClipTicket;
+    private static final Map<Long, PickupTicket> PICKUP_TICKETS = new HashMap<>();
+    private static boolean suppressPickupUseMoment;
 
     private PunchyApiPickupCompat() {
     }
 
     static void register() {
         PunchyApi.onMoment("modcompat/interactic_pickup", "", moment -> {
-            if (cancelFoodPickupUseMoment && "use".equals(moment.name())) {
-                // Interactic cancels the real use action at this input point.
-                // Cancel only the matching Punchy use moment so the pickup
-                // press is not treated as an eating input.
-                cancelFoodPickupUseMoment = false;
+            if (suppressPickupUseMoment
+                    && "use".equals(moment.name())
+                    && "punchy".equals(moment.source())) {
+                // The physical RMB press was intercepted for a targeted pickup.
+                // Do not let Punchy's parallel input listener begin eating.
+                suppressPickupUseMoment = false;
                 moment.cancel();
             }
         });
 
         PunchyApi.onClip("modcompat/interactic_pickup", event -> {
-            long expectedTicket = foodPickupClipTicket;
-            if (expectedTicket != 0L
-                    && event.ticket() == expectedTicket
-                    && ("finish".equals(event.phase()) || "stop".equals(event.phase()))) {
-                foodPickupClipTicket = 0L;
-                InteracticPickupInputBridge.onPickupAnimationFinished(expectedTicket);
+            PickupTicket pending = PICKUP_TICKETS.get(event.ticket());
+            if (pending == null) {
+                return;
+            }
+
+            if ("finish".equals(event.phase())) {
+                PICKUP_TICKETS.remove(event.ticket());
+                InteracticPickupInputBridge.onPickupAnimationFinished(event.ticket());
+            } else if ("stop".equals(event.phase())) {
+                PICKUP_TICKETS.remove(event.ticket());
+                InteracticPickupInputBridge.onPickupAnimationStopped(event.ticket());
             }
         });
     }
 
-    static long play(boolean consumableInMainHand) {
-        if (!consumableInMainHand) {
-            // Preserve Punchy's normal item-specific interaction/use animation.
-            PunchyApi.use(true);
-            return 0L;
-        }
-
-        // Food pickup is an interaction, not an eating input. Give its clip the
-        // highest one-hand priority and protect it until it finishes. The held
-        // food-use action is replayed only after server confirmation and this
-        // clip's finish event, so the two animations cannot cut each other off.
-        cancelFoodPickupUseMoment = true;
+    static long playPickupInteraction(int itemEntityId, long pressId) {
+        // Start the same interaction clip for every held-item type. The clip is
+        // deliberately independent of the stack present when RMB was pressed.
         long ticket = PunchyApi.playClip(
                 "modcompat",
                 PunchyApi.ClipRequest.named("interact")
@@ -61,18 +61,34 @@ final class PunchyApiPickupCompat {
                         .kick(false)
                         .protect(true));
 
-        foodPickupClipTicket = ticket;
         if (ticket == 0L) {
-            LOGGER.warn("[Mod Compat] Punchy did not start the food-pickup interaction clip. "
-                    + "Check that Punchy is active and its built-in 'interact' clip is available.");
+            LOGGER.warn("[Mod Compat] Punchy did not accept the manual pickup interaction clip. "
+                    + "The held use input will remain blocked until RMB is released.");
         } else {
-            LOGGER.debug("[Mod Compat] Started protected Punchy food-pickup interaction clip (ticket {}).", ticket);
+            PICKUP_TICKETS.put(ticket, new PickupTicket(itemEntityId, pressId));
         }
         return ticket;
     }
 
-    static void clearPendingFoodUseMoment() {
-        cancelFoodPickupUseMoment = false;
-        foodPickupClipTicket = 0L;
+    static void suppressPickupUseMoment() {
+        suppressPickupUseMoment = true;
+    }
+
+    static void clearPickupUseMomentSuppression() {
+        suppressPickupUseMoment = false;
+    }
+
+    static void playHeldItemUse() {
+        // GameMode.useItem performs the real food/drink action directly;
+        // this notifies Punchy about that synthetic input so its eat clip starts.
+        PunchyApi.use(true);
+    }
+
+    static void resetPickupState() {
+        suppressPickupUseMoment = false;
+        PICKUP_TICKETS.clear();
+    }
+
+    private record PickupTicket(int itemEntityId, long pressId) {
     }
 }
