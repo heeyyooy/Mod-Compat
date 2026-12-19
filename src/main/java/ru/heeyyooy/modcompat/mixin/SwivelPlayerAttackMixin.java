@@ -18,6 +18,8 @@ public abstract class SwivelPlayerAttackMixin {
     )
     private void modcompat$alignBeforeEntityAttack(Entity target, CallbackInfo ci) {
         Entity player = (Entity) (Object) this;
-        SwivelAimBridge.alignPlayerToOrbitAim(player);
+        if (!SwivelAimBridge.isMountedOnHorse(player)) {
+            SwivelAimBridge.alignPlayerToOrbitAim(player);
+        }
     }
 }
