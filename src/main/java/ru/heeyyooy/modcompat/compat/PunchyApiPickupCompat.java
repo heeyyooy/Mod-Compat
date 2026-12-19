@@ -20,6 +20,15 @@ final class PunchyApiPickupCompat {
     }
 
     static void register() {
+        // Equip and pickup both use Punchy's action layer. If an equip clip is
+        // already playing when the player clicks a dropped item, accelerate only
+        // that equip clip so the pickup animation can start on the next arbitration.
+        PunchyApi.clipSpeed("modcompat/interactic_pickup", (clip, layer, reason) ->
+                "action".equals(layer)
+                        && "equip".equals(reason)
+                        && InteracticPickupInputBridge.isWaitingForPickupAnimation()
+                        ? 10.0F : 1.0F);
+
         PunchyApi.onMoment("modcompat/interactic_pickup", "", moment -> {
             if (suppressPickupUseMoment
                     && "use".equals(moment.name())

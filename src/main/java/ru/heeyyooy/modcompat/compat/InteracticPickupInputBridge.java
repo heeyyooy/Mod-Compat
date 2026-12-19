@@ -39,7 +39,7 @@ public final class InteracticPickupInputBridge {
     private static long clientTick;
     private static long pressSequence;
     private static long activePressId;
-    private static long blockedPressId;
+    private static long handledPickupPressId;
 
     private InteracticPickupInputBridge() {
     }
@@ -52,36 +52,32 @@ public final class InteracticPickupInputBridge {
         PunchyPickupBridge.clearPickupUseMomentSuppression();
     }
 
-    /**
-     * Releasing RMB ends the input lock immediately. The pickup animation may
-     * continue, but it no longer delays or replays the next use action.
-     */
+    /** A release ends only the pickup-press de-duplication state; it never blocks item use. */
     public static void onUseButtonReleased() {
-        if (blockedPressId == activePressId) {
-            blockedPressId = 0L;
+        if (handledPickupPressId == activePressId) {
+            handledPickupPressId = 0L;
         }
         activePressId = 0L;
-        PunchyPickupBridge.clearPickupUseMomentSuppression();
     }
 
-    /** Prevents the same held press from falling through into a second use action. */
-    public static boolean shouldBlockHeldUse(Minecraft minecraft) {
-        if (minecraft == null || minecraft.player == null) {
-            activePressId = 0L;
-            blockedPressId = 0L;
-            return false;
-        }
-
-        if (!minecraft.options.keyUse.isDown()) {
-            if (blockedPressId == activePressId) {
-                blockedPressId = 0L;
+    /**
+     * True only while a pickup clip has not started yet and is waiting for Punchy's action layer.
+     * Punchy uses this to finish an in-progress equip animation quickly instead of delaying pickup.
+     */
+    public static boolean isWaitingForPickupAnimation() {
+        for (ArrayDeque<PendingPickup> queue : PENDING_BY_ENTITY.values()) {
+            for (PendingPickup pending : queue) {
+                if (!pending.cancelled && !pending.animationStarted) {
+                    return true;
+                }
             }
-            activePressId = 0L;
-            return false;
         }
-
-        ensureActivePress();
-        return activePressId != 0L && blockedPressId == activePressId;
+        for (PendingPickup pending : PENDING_BY_TICKET.values()) {
+            if (!pending.cancelled && !pending.animationStarted) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -97,7 +93,7 @@ public final class InteracticPickupInputBridge {
         }
 
         ensureActivePress();
-        if (activePressId == 0L || blockedPressId == activePressId) {
+        if (activePressId == 0L || handledPickupPressId == activePressId) {
             return false;
         }
 
@@ -124,8 +120,9 @@ public final class InteracticPickupInputBridge {
                     .computeIfAbsent(itemEntity.getId(), ignored -> new ArrayDeque<>())
                     .addLast(pending);
 
-            // Consume only this physical press; release immediately unlocks the next one.
-            blockedPressId = pressId;
+            // Do not start another pickup clip from repeated startUseItem calls for this same press.
+            // This is not a use lock: once Interactic has removed the target, food use can proceed. 
+            handledPickupPressId = pressId;
 
             // Interactic cancels Minecraft's use action, but Punchy can independently
             // see the same input. Cancel only that pickup press's parallel use moment.
@@ -214,7 +211,7 @@ public final class InteracticPickupInputBridge {
 
         if (minecraft == null || minecraft.player == null) {
             activePressId = 0L;
-            blockedPressId = 0L;
+            handledPickupPressId = 0L;
             PENDING_BY_ENTITY.clear();
             PENDING_BY_TICKET.clear();
             PunchyPickupBridge.resetPickupState();
@@ -222,11 +219,10 @@ public final class InteracticPickupInputBridge {
         }
 
         if (!minecraft.options.keyUse.isDown()) {
-            if (blockedPressId == activePressId) {
-                blockedPressId = 0L;
+            if (handledPickupPressId == activePressId) {
+                handledPickupPressId = 0L;
             }
             activePressId = 0L;
-            PunchyPickupBridge.clearPickupUseMomentSuppression();
         }
 
         Set<PendingPickup> expired = new HashSet<>();

@@ -9,19 +9,14 @@ import ru.heeyyooy.modcompat.compat.InteracticPickupInputBridge;
 import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
 
 /**
- * Detects a targeted Interactic pickup before its own startUseItem hook cancels
- * the vanilla action. The same held press cannot fall through into food use.
+ * Detects a targeted Interactic pickup before Interactic cancels the vanilla action.
+ * Only the pickup press is used to trigger the pickup clip; held-use processing remains vanilla.
  */
 @Mixin(value = Minecraft.class, priority = 2000)
 public abstract class InteracticPickupActionMixin {
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void modcompat$beginPickupAction(CallbackInfo ci) {
         Minecraft minecraft = (Minecraft) (Object) this;
-
-        if (InteracticPickupInputBridge.shouldBlockHeldUse(minecraft)) {
-            ci.cancel();
-            return;
-        }
 
         // Probe before opening the Swivel pickup scope to avoid duplicate aim sync.
         InteracticPickupInputBridge.markPickupPressIfTargeted(minecraft);
