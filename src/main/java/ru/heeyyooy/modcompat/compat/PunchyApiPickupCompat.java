@@ -78,12 +78,6 @@ final class PunchyApiPickupCompat {
         suppressPickupUseMoment = false;
     }
 
-    static void playHeldItemUse() {
-        // GameMode.useItem performs the real food/drink action directly;
-        // this notifies Punchy about that synthetic input so its eat clip starts.
-        PunchyApi.use(true);
-    }
-
     static void resetPickupState() {
         suppressPickupUseMoment = false;
         PICKUP_TICKETS.clear();
