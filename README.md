@@ -13,7 +13,7 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 - **Dynamic Surroundings 0.4.9** — hides the `Configure Sounds` and `Attributions` buttons from the vanilla Music & Sounds settings screen without disabling the mod or changing its sound features.
 - **Sable 2.0.6** — hides the `Sub-Level Settings...` button from the vanilla Options screen without disabling Sable or its sub-level functionality.
 - **Diegesis + Deck the Fir + Hands-On + EMF** — keeps EMF player models and textures while coordinating per-player CEM animations with active Diegesis body poses.
-- **BetterGrassify 1.8.8 + Snappy Blocks 0.0.82** — prevents the grass-block side texture from flickering while mining. Only Snappy's animated mining-pulse copy is skipped for grass blocks; hit particles, the vanilla crack overlay and other block animations remain.
+- **BetterGrassify 1.8.8 + Snappy Blocks 0.0.82** — keeps Snappy's full grass-block mining and break animations while preventing BetterGrassify's side texture from flickering. BetterGrassify uses the real neighbouring block states for its grass-side sprite calculation; Snappy's exposed-face rendering and animation remain enabled.
 
 ### Book of Dragons / FAUNA Engine flight compatibility
 
@@ -31,7 +31,7 @@ Spell Engine refreshes its current target while timed, charged and channeled ski
 
 ### BetterGrassify / Snappy Blocks mining compatibility
 
-BetterGrassify replaces the side-face sprite on grass blocks with the top grass sprite. Snappy Blocks' mining pulse draws an animated copy of the mined block over the original chunk model, which makes the grass side texture flicker. When both mods are loaded, Mod Compat skips only that extra mining-pulse copy for `minecraft:grass_block`. Vanilla crack rendering and Snappy's hit particles remain active; mining animations for other blocks and the separate block-break effects are unchanged. Both mods remain optional.
+BetterGrassify chooses the grass-block side sprite by inspecting neighbouring block states. While Snappy Blocks animates a moving copy, its temporary world view reports air around that copy so newly exposed faces can render. That temporary air was also being seen by BetterGrassify's sprite-selection code, causing the side grass overlay to flicker or change. When both mods are loaded, Mod Compat gives only BetterGrassify's grass-side calculation the real neighbouring block states. Snappy's temporary view still controls face exposure and culling, and its complete mining pulse, block-break animation, particles and crack overlay remain enabled. Both mods remain optional.
 
 ### Veil / Spatial GUI workaround
 
@@ -118,7 +118,7 @@ MIT.
 - **Dynamic Surroundings 0.4.9** — скрывает кнопки `Configure Sounds` и `Attributions` в меню «Музыка и звуки», не отключая сам мод и его звуковые функции.
 - **Sable 2.0.6** — скрывает кнопку `Sub-Level Settings...` в главном меню настроек, не отключая Sable и функциональность подуровней.
 - **Diegesis + Deck the Fir + Hands-On + EMF** — сохраняет модели и текстуры игроков EMF и синхронизирует CEM-анимации с активными позами тела Diegesis.
-- **BetterGrassify 1.8.8 + Snappy Blocks 0.0.82** — устраняет мерцание боковой текстуры дёрна во время добычи. Для дёрна отключается только дополнительная анимированная копия блока, создаваемая импульсом добычи Snappy Blocks; частицы ударов, ванильная текстура трещин и остальные анимации блоков сохраняются.
+- **BetterGrassify 1.8.8 + Snappy Blocks 0.0.82** — сохраняет полную анимацию добычи и разрушения дёрна от Snappy Blocks, устраняя мерцание боковой текстуры BetterGrassify. Для выбора боковой текстуры BetterGrassify получает реальные состояния соседних блоков; анимация и отрисовка открывающихся граней Snappy Blocks остаются включёнными.
 
 ### Совместимость Book of Dragons / FAUNA Engine во время полёта
 
@@ -136,7 +136,7 @@ Spell Engine обновляет цель во время выполнения н
 
 ### Совместимость BetterGrassify / Snappy Blocks при добыче
 
-BetterGrassify заменяет текстуру боковых граней дёрна на верхнюю травяную текстуру. Импульс добычи Snappy Blocks рисует анимированную копию добываемого блока поверх оригинальной модели чанка, из-за чего боковая текстура травы начинает мерцать. При наличии обоих модов Mod Compat отключает только эту дополнительную копию для `minecraft:grass_block`. Ванильная отрисовка трещин и частицы ударов Snappy Blocks продолжают работать; добыча остальных блоков и отдельные эффекты разрушения не меняются. Оба мода остаются необязательными.
+BetterGrassify выбирает текстуру боковой грани дёрна, проверяя состояния соседних блоков. Во время анимации Snappy Blocks временное представление мира сообщает, что вокруг движущейся копии находится воздух, чтобы открывшиеся грани могли отрисовываться. Эти временные состояния ошибочно использовались и при выборе текстуры BetterGrassify, из-за чего боковое травяное наложение мерцало или менялось. При наличии обоих модов Mod Compat передаёт реальные состояния соседних блоков только в расчёт боковой текстуры BetterGrassify. Временное представление Snappy Blocks по-прежнему управляет открытыми гранями и их отсечением. Полная анимация импульса добычи, разрушения блока, частицы и текстура трещин Snappy Blocks сохраняются. Оба мода остаются необязательными.
 
 ### Обходной путь для Veil / Spatial GUI
 
