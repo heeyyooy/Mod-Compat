@@ -3,6 +3,12 @@ package ru.heeyyooy.modcompat.mixin;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.TallFlowerBlock;
+import net.minecraft.world.level.block.TallGrassBlock;
+import net.minecraft.world.level.block.TallSeagrassBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
@@ -55,9 +61,9 @@ public abstract class InteracticSwivelRaycastMixin {
 
     /**
      * Interactic checks whether a block occludes the item after finding the item entity.
-     * Use collision shapes for this check, not outline shapes: tall grass and other
-     * non-colliding foliage must not intercept the pickup ray. Keep the same Orbit Camera
-     * direction on the client and the authoritative server rotation on the server.
+     * Some tall, non-solid plants still expose a block raycast shape in one or both halves.
+     * Skip those plant shapes and continue the same ray so the dropped item behind them
+     * remains targetable. All other collision blocks continue to occlude the pickup.
      */
     @Redirect(
             method = "raycastItem",
@@ -74,11 +80,41 @@ public abstract class InteracticSwivelRaycastMixin {
                 : Vec3.directionFromRotation(cameraEntity.getXRot(), cameraEntity.getYRot());
         Vec3 end = start.add(direction.scale(distance));
 
+        Vec3 rayStart = start;
+        for (int attempt = 0; attempt < 32; attempt++) {
+            HitResult hit = cameraEntity.level().clip(new ClipContext(
+                    rayStart,
+                    end,
+                    ClipContext.Block.COLLIDER,
+                    includeFluids ? ClipContext.Fluid.ANY : ClipContext.Fluid.NONE,
+                    cameraEntity));
+
+            if (!(hit instanceof BlockHitResult blockHit)) {
+                return hit;
+            }
+
+            BlockState state = cameraEntity.level().getBlockState(blockHit.getBlockPos());
+            if (!modcompat$isTransparentTallPlant(state)) {
+                return hit;
+            }
+
+            // Advance just past the plant surface and continue toward the same item.
+            rayStart = blockHit.getLocation().add(direction.scale(1.0E-3));
+        }
+
+        // Reaching the safety limit must not make a normal solid block transparent.
         return cameraEntity.level().clip(new ClipContext(
-                start,
+                rayStart,
                 end,
                 ClipContext.Block.COLLIDER,
                 includeFluids ? ClipContext.Fluid.ANY : ClipContext.Fluid.NONE,
                 cameraEntity));
+    }
+
+    private static boolean modcompat$isTransparentTallPlant(BlockState state) {
+        return state.getBlock() instanceof TallGrassBlock
+                || state.getBlock() instanceof TallFlowerBlock
+                || state.getBlock() instanceof TallSeagrassBlock
+                || state.is(Blocks.LARGE_FERN);
     }
 }
