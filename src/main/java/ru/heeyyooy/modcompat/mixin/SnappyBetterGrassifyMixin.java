@@ -1,41 +1,31 @@
 package ru.heeyyooy.modcompat.mixin;
 
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.fml.ModList;
+import net.minecraft.world.level.BlockAndTintGetter;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import ru.heeyyooy.modcompat.compat.BetterGrassifySnappyAccess;
 
 /**
- * BetterGrassify replaces the side-face sprite of grass blocks with the top grass sprite.
- * Snappy Blocks draws an animated duplicate of a mined block for its mining pulse; with
- * BetterGrassify, that duplicate makes the grass-block side texture flicker against the
- * original chunk model.
- *
- * Keep the vanilla mining/crack rendering for grass blocks only when both mods are
- * installed. Snappy's hit particles and its other block animations remain untouched.
+ * Keeps BetterGrassify's grass-side texture calculation based on the real
+ * neighbouring blocks while Snappy Blocks renders a moving copy of the block.
+ * Snappy's own temporary view is still used for face exposure and culling.
  */
 @Pseudo
-@Mixin(targets = "io.github.profetgit.snappyblocks.pulse.Pulses", remap = false)
+@Mixin(targets = "dev.ultimatchamp.bettergrass.model.BetterGrassifyBlockStateModel", remap = false)
 public abstract class SnappyBetterGrassifyMixin {
-    @Inject(
-            method = "eligible(Lnet/minecraft/world/level/block/state/BlockState;)Z",
+    @ModifyVariable(
+            method = "betterGrassify",
             at = @At("HEAD"),
-            cancellable = true,
+            argsOnly = true,
+            ordinal = 0,
             remap = false,
             require = 0
     )
-    private static void modcompat$skipGrassBlockMiningPulse(
-            BlockState state,
-            CallbackInfoReturnable<Boolean> cir
+    private BlockAndTintGetter modcompat$useRealNeighboursForGrassTexture(
+            BlockAndTintGetter world
     ) {
-        if (state != null
-                && state.is(Blocks.GRASS_BLOCK)
-                && ModList.get().isLoaded("bettergrass")) {
-            cir.setReturnValue(false);
-        }
+        return BetterGrassifySnappyAccess.preserveRealNeighborStates(world);
     }
 }
