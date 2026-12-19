@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Prevent PlayerAnimator from producing NaN transforms when Spell Engine starts a zero-duration fade-in (beginTick = 0), fixing EMF/Fresh Animations player-model disappearance during Forcemaster skills such as Burstcrack.
+
 ## 1.0.6
 
 - Replace the Punchy pickup callback from `PunchyApi.attack(true, false)` with `PunchyApi.use(true)`. A successful Interactic pickup now asks Punchy! to play the normal main-hand use/interaction animation, matching a right-click interaction such as pressing a button, instead of a combat swing.

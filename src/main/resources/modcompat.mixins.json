@@ -16,6 +16,7 @@
     "SpellEngineSwivelChargeMixin",
     "SpellEngineSwivelMeleeMomentumMixin",
     "SpellEngineParticleAimMixin",
+    "PlayerAnimatorZeroLengthFadeMixin",
     "SwivelAimLockMixin",
     "SwivelServerboundMovementPacketAccessor",
     "SwivelConnectionMovementMixin",
