@@ -441,14 +441,16 @@ public final class SwivelAimBridge {
         return new AimRotation(cachedParticleYaw, cachedParticlePitch);
     }
 
-    /** Returns the current Orbit Camera rotation for local cast particles. */
-    public static float[] localCastParticleRotation(
+    /**
+     * Samples Orbit Camera directly for local-player particles. This deliberately does not
+     * depend on hotbar-key polling: Spell Engine calls ParticleHelper.play from its cast-tick
+     * animation hook, and that call itself proves a cast-particle batch is being emitted.
+     */
+    public static float[] localPlayerParticleRotation(
             Entity sourceEntity, float originalYaw, float originalPitch) {
         Minecraft minecraft = Minecraft.getInstance();
         if (sourceEntity == null || sourceEntity != minecraft.player
-                || !ModList.get().isLoaded("swivel")
-                || !ModList.get().isLoaded("spell_engine")
-                || !isAimLockActive(minecraft)) {
+                || !ModList.get().isLoaded("swivel")) {
             return new float[]{originalYaw, originalPitch};
         }
 

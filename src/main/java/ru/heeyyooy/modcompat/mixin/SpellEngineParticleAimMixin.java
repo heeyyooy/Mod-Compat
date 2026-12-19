@@ -39,6 +39,37 @@ public abstract class SpellEngineParticleAimMixin {
     }
 
     /**
+     * Correct the actual player-anchored particle entry point used by
+     * AbstractClientPlayerEntityMixin.updateSpellCastAnimationsOnTick:
+     * ParticleHelper.play(world, player, player.getYaw(), player.getPitch(), batch).
+     *
+     * The previous hook targeted the lower-level overload and could miss this cast path.
+     */
+    @ModifyArgs(
+            method = "play(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;FFLnet/spell_engine/api/spell/fx/ParticleGroup;)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/spell_engine/fx/ParticleHelper;play(Lnet/minecraft/world/level/Level;JLnet/minecraft/world/phys/Vec3;FFFLnet/spell_engine/api/spell/fx/ParticleGroup;Lnet/minecraft/world/entity/Entity;)V",
+                    remap = false
+            ),
+            remap = false,
+            require = 1
+    )
+    private static void modcompat$fixPlayerAnchoredParticleAim(Args args) {
+        Entity sourceEntity = (Entity) args.get(7);
+        if (sourceEntity == null) {
+            return;
+        }
+
+        float yaw = ((Number) args.get(4)).floatValue();
+        float pitch = ((Number) args.get(5)).floatValue();
+        float[] rotation = SwivelAimBridge.localPlayerParticleRotation(
+                sourceEntity, yaw, pitch);
+        args.set(4, rotation[0]);
+        args.set(5, rotation[1]);
+    }
+
+    /**
      * Spell Engine's client cast animation path calls ParticleHelper.play with player.getYaw()
      * on every tick. Swivel intentionally changes that yaw to the movement direction, so fix
      * those local cast-particle angles before ParticleHelper computes their velocity.
@@ -61,7 +92,7 @@ public abstract class SpellEngineParticleAimMixin {
 
         float yaw = ((Number) args.get(3)).floatValue();
         float pitch = ((Number) args.get(4)).floatValue();
-        float[] rotation = SwivelAimBridge.localCastParticleRotation(
+        float[] rotation = SwivelAimBridge.localPlayerParticleRotation(
                 sourceEntity, yaw, pitch);
         args.set(3, rotation[0]);
         args.set(4, rotation[1]);
