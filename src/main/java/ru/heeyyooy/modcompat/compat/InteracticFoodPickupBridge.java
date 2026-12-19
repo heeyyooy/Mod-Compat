@@ -66,6 +66,14 @@ public final class InteracticFoodPickupBridge {
                 return false;
             }
 
+            // If a food-use action was already active, release it only after confirming
+            // that a dropped item is targeted. Send the release before the pickup request.
+            if (minecraft.player.isUsingItem()
+                    && minecraft.player.getUseItem().has(DataComponents.FOOD)
+                    && minecraft.gameMode != null) {
+                minecraft.gameMode.releaseUsingItem(minecraft.player);
+            }
+
             // This is the same empty interactic:pickup payload used by Interactic's
             // built-in right-click path. The server still decides whether pickup succeeds.
             minecraft.getConnection().send(new ServerboundCustomPayloadPacket(customPayload));
