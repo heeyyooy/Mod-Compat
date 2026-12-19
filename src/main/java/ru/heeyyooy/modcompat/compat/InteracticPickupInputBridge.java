@@ -93,7 +93,6 @@ public final class InteracticPickupInputBridge {
     public static boolean markPickupPressIfTargeted(Minecraft minecraft) {
         if (minecraft == null
                 || minecraft.player == null
-                || !minecraft.options.keyUse.isDown()
                 || !ModList.get().isLoaded("interactic")) {
             return false;
         }
@@ -139,6 +138,7 @@ public final class InteracticPickupInputBridge {
             if (ticket == 0L) {
                 // No clip was accepted, so this press must never auto-transition to eating.
                 pending.animationAborted = true;
+                removePendingPickup(pending);
             } else {
                 PENDING_BY_TICKET.put(ticket, pending);
             }
