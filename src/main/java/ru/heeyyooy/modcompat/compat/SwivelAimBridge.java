@@ -249,6 +249,40 @@ public final class SwivelAimBridge {
                 && minecraft.hitResult instanceof EntityHitResult;
     }
 
+    /** Camera pitch used only by Better Combat's temporary mounted attack hitbox. */
+    public static float mountedOrbitAttackPitch(float originalPitch) {
+        float[] aim = mountedOrbitAttackAngles(originalPitch, 0.0F);
+        return aim == null ? originalPitch : aim[0];
+    }
+
+    /** Camera yaw used only by Better Combat's temporary mounted attack hitbox. */
+    public static float mountedOrbitAttackYaw(float originalYaw) {
+        float[] aim = mountedOrbitAttackAngles(0.0F, originalYaw);
+        return aim == null ? originalYaw : aim[1];
+    }
+
+    private static float[] mountedOrbitAttackAngles(float originalPitch, float originalYaw) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Entity player = minecraft.player;
+        if (!shouldSuppressMountedAttackRotation(player)) {
+            return null;
+        }
+
+        var camera = minecraft.gameRenderer.getMainCamera();
+        if (!camera.isInitialized() || camera.getEntity() != player) {
+            return null;
+        }
+
+        Vec3 look = camera.getLookVector();
+        double horizontal = Math.sqrt(look.x * look.x + look.z * look.z);
+        float pitch = (float) -Math.toDegrees(Math.atan2(look.y, horizontal));
+        float yaw = (float) (Math.toDegrees(Math.atan2(look.z, look.x)) - 90.0);
+        if (!Float.isFinite(pitch) || !Float.isFinite(yaw)) {
+            return null;
+        }
+        return new float[]{pitch, yaw};
+    }
+
     private static boolean isAimLockActive(Minecraft minecraft) {
         Entity player = minecraft.player;
         if (player == null || minecraft.screen != null
