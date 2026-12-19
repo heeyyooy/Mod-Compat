@@ -8,7 +8,7 @@ version = "${version}"
 displayName = "${mod_name}"
 authors = "heeyyooy"
 description = '''
-Client-side compatibility addon for Swivel, Interactic Renewed, Punchy, Spatial GUI, Book of Dragons, FAUNA Engine, Veil, Dynamic Surroundings, Sable, Diegesis, Deck the Fir, Hands-On Furniture, Hands-On Delight, EMF, BetterGrassify and Snappy Blocks.
+Client-side compatibility addon for Swivel, Interactic Renewed, Punchy, Spatial GUI, Book of Dragons, FAUNA Engine, Veil, Dynamic Surroundings, Sable, Diegesis, Deck the Fir, Hands-On Furniture, Hands-On Delight and EMF.
 Temporarily suppresses Swivel's Orbit Camera and bypasses Spatial GUI entirely while riding a Book of Dragons / FAUNA Engine mount. Every screen opened while mounted—including inventories, EMI recipe pages, QuestLog and other mod interfaces—uses the normal vanilla 2D screen. Saved camera and Spatial GUI settings are not changed; normal behavior resumes after dismount. Also triggers Punchy's main-hand use/interaction animation after a server-confirmed Interactic item pickup, keeps the third-person Orbit Camera crosshair off Spatial GUI screens, makes Interactic Renewed item targeting follow Swivel's orbit-camera aim, guards Veil 4.3.2 debug-group pops while Spatial GUI renders, hides Dynamic Surroundings 0.4.9 sound-settings buttons and Sable 2.0.6's Sub-Level Settings button, and synchronizes visible Diegesis player-body animations with EMF's per-player CEM animations. Prevents Spell Engine's zero-duration PlayerAnimator fade-ins (beginTick = 0) from generating NaN body transforms, so EMF player models and animation resource packs remain intact during skills such as Forcemaster Burstcrack. When Swivel Orbit Camera is active, Spell Engine (RPG Series) target updates follow the camera aim throughout casting and charging. With Deck the Fir and the required EMF animation API present, Diegesis station puppets retain control of the player pose while EMF continues to provide the custom player model and texture. Keeps Snappy Blocks mining and break animations enabled with BetterGrassify: during grass-side sprite selection, BetterGrassify reads real neighbouring block states instead of Snappy's temporary open-air animation view, while Snappy retains its exposed-face rendering.
 '''
 
@@ -148,16 +148,4 @@ versionRange = "[0,)"
 ordering = "AFTER"
 side = "CLIENT"
 
-[[dependencies.modcompat]]
-modId = "bettergrass"
-type = "optional"
-versionRange = "[0,)"
-ordering = "AFTER"
-side = "CLIENT"
 
-[[dependencies.modcompat]]
-modId = "snappy_blocks"
-type = "optional"
-versionRange = "[0,)"
-ordering = "AFTER"
-side = "CLIENT"
