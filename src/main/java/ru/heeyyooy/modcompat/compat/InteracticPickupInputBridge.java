@@ -274,10 +274,8 @@ public final class InteracticPickupInputBridge {
         // Bypass Minecraft.startUseItem so Interactic cannot reinterpret the
         // resumed food use as another dropped-item pickup. GameMode still runs
         // the normal local item-use prediction and sends the use packet.
-        InteractionResult result = minecraft.gameMode.useItem(minecraft.player, InteractionHand.MAIN_HAND);
-        if (result.consumesAction()) {
-            PunchyPickupBridge.playHeldItemUse();
-        }
+        PunchyPickupBridge.clearPickupUseMomentSuppression();
+        minecraft.gameMode.useItem(minecraft.player, InteractionHand.MAIN_HAND);
     }
 
     private static boolean isFoodOrDrink(ItemStack stack) {
