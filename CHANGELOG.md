@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Add BetterGrassify 1.8.8 + Snappy Blocks 0.0.82 compatibility: skip Snappy's extra animated mining-pulse copy only for `minecraft:grass_block` while BetterGrassify is loaded. Keep hit particles, vanilla crack rendering, mining animations for other blocks and separate block-break effects unchanged. Both mods remain optional.
+- Add BetterGrassify 1.8.8 + Snappy Blocks 0.0.82 compatibility without disabling any Snappy animation: during BetterGrassify's grass-side sprite calculation, read the real neighbouring block states instead of Snappy's temporary open-air animation view. Keep Snappy's exposed-face rendering, mining pulse, break animation, hit particles and crack overlay enabled.
 
 - Add a second targeted guard at `PlayerAnimationRegistry.getAnimation`: when Spell Engine requests `mrpg_lib:burstcrack_cast` or `mrpg_lib:burstcrack_release`, inspect the loaded keyframe data and replace any zero-`beginTick` clip with a copied animation using `beginTick = 1`. Log the observed value so the runtime log confirms whether the override was selected or the fallback corrected it.
 - Bundle targeted resource overrides for More RPG Library Burstcrack cast and release animations, changing only `beginTick` from `0` to `1`. Spell Engine uses this field as the PlayerAnimator fade-in length, so both Burstcrack phases now use a valid one-tick fade before player-model transforms are evaluated. The optional `mrpg_lib` dependency orders Mod Compat after More RPG Library so its namespaced animation resources can override the originals; user resource packs remain separate and can still override the files.
