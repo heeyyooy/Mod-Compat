@@ -2,8 +2,10 @@
 
 ## Unreleased
 
-- Start the Punchy pickup animation at the tail of the server-confirmed pickup handler, after Minecraft has moved the packet onto the client thread. For food and drinks, do not synthesize Punchy's `use` input; play the built-in `interact` clip at its authored speed with blending and without the procedural action kick, so eating visuals and sounds are not triggered by pickup.
-- Replace the food-in-hand pickup workaround with an input-level solution: one Interactic right-click on a dropped item is consumed through the physical key release, so the same held press cannot begin eating after the pickup. The original Interactic server request remains responsible for the pickup.
+- Move the Punchy pickup trigger from the generic server pickup packet to the local Interactic input path. It now runs only when the local player presses RMB while Interactic's raycast targets a dropped item; walking into an item and collecting it automatically no longer animates the hand.
+- Track the actual RMB release edge so a quick second click starts a fresh action instead of inheriting the previous pickup lock. Keep the one-press lock only while the pickup button is physically held.
+- For food and drinks, cancel only the matching Punchy main-hand `use` moment for the pickup click, then play the built-in `interact` clip at authored speed with `CLIP_ACTION` priority, short blending and no protection. The pickup clip can no longer hold back the next eating/drinking animation; a separate immediate RMB press can start eating normally. Preserve Punchy's normal synthetic use input for non-consumables.
+- Remove the server-packet animation mixin so automatic pickup events cannot trigger the first-person interaction animation.
 
 - Add a second targeted guard at `PlayerAnimationRegistry.getAnimation`: when Spell Engine requests `mrpg_lib:burstcrack_cast` or `mrpg_lib:burstcrack_release`, inspect the loaded keyframe data and replace any zero-`beginTick` clip with a copied animation using `beginTick = 1`. Log the observed value so the runtime log confirms whether the override was selected or the fallback corrected it.
 - Bundle targeted resource overrides for More RPG Library Burstcrack cast and release animations, changing only `beginTick` from `0` to `1`. Spell Engine uses this field as the PlayerAnimator fade-in length, so both Burstcrack phases now use a valid one-tick fade before player-model transforms are evaluated. The optional `mrpg_lib` dependency orders Mod Compat after More RPG Library so its namespaced animation resources can override the originals; user resource packs remain separate and can still override the files.
@@ -27,6 +29,7 @@
 - Replace the inventory-only Spatial GUI workaround with one global screen policy: while the local player rides a FAUNA / Book of Dragons mount, `SpatialGUIClient.shouldHookScreen` returns false for every screen, including EMI, QuestLog and third-party interfaces.
 - Keep HUD, hotbar and crosshair visible while mounted; allow already-open screens to render in vanilla 2D and suppress Spatial GUI close animations until dismount.
 - Preserve the user's saved Spatial GUI and Swivel settings; normal behavior resumes after dismount.
+
 
 ## 1.0.3
 
