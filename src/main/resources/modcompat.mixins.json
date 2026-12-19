@@ -20,6 +20,7 @@
     "BurstcrackAnimationRegistryMixin",
     "SnappyPopRenderStateMixin",
     "SnappyBetterGrassifyMixin",
+    "BetterGrassifySnappyQuadsMixin",
     "EMFPlayerModelResetMixin",
     "SwivelAimLockMixin",
     "SwivelServerboundMovementPacketAccessor",
