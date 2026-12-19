@@ -15,6 +15,7 @@
     "SpellEngineSwivelTargetMixin",
     "SpellEngineSwivelChargeMixin",
     "SpellEngineSwivelMeleeMomentumMixin",
+    "SpellEngineParticleAimMixin",
     "SwivelAimLockMixin",
     "SwivelServerboundMovementPacketAccessor",
     "SwivelConnectionMovementMixin",

@@ -1,0 +1,40 @@
+package ru.heeyyooy.modcompat.mixin;
+
+import net.minecraft.world.entity.Entity;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyArgs;
+import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
+import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
+
+/**
+ * Spell Engine serializes particle yaw/pitch on the server before the particle direction is
+ * calculated on the client. Correct those angles at the client conversion point so the local
+ * player's own spell and melee particles use the captured Orbit Camera aim, not movement yaw.
+ */
+@Pseudo
+@Mixin(targets = "net.spell_engine.fx.ParticleHelper", remap = false)
+public abstract class SpellEngineParticleAimMixin {
+    @ModifyArgs(
+            method = "convertToInstructions",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/spell_engine/fx/ParticleHelper;emit(JLnet/minecraft/world/phys/Vec3;FFLnet/spell_engine/api/spell/fx/ParticleGroup;FZLnet/minecraft/world/entity/Entity;Ljava/util/List;)V",
+                    remap = false
+            ),
+            remap = false,
+            require = 0
+    )
+    private static void modcompat$useOrbitCameraAnglesForParticleBatch(Args args) {
+        Entity sourceEntity = (Entity) args.get(8);
+        if (sourceEntity == null) {
+            return;
+        }
+
+        float yaw = ((Number) args.get(3)).floatValue();
+        float pitch = ((Number) args.get(4)).floatValue();
+        args.set(3, SwivelAimBridge.particleYaw(sourceEntity, yaw));
+        args.set(4, SwivelAimBridge.particlePitch(sourceEntity, pitch));
+    }
+}

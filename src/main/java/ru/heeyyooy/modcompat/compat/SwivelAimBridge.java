@@ -23,6 +23,13 @@ public final class SwivelAimBridge {
     private static Method beginAimMethod;
     private static Method endAimMethod;
 
+    // Keep the last Orbit Camera direction briefly so delayed server particle packets still
+    // use the aim that was active when the spell/attack was released.
+    private static volatile Entity cachedParticleSource;
+    private static volatile float cachedParticleYaw;
+    private static volatile float cachedParticlePitch;
+    private static volatile int cachedParticleAimExpiryTick = -1;
+
     private SwivelAimBridge() {
     }
 
@@ -123,6 +130,7 @@ public final class SwivelAimBridge {
         // camera direction. This runs before Spell Engine sends its cast/target packet, so both
         // the player model and server-side spell particles/projectiles use the crosshair aim.
         endSwivelAim();
+        rememberParticleAim(caster, scope.yaw, scope.pitch);
         applyRotation(caster, scope.yaw, scope.pitch);
         sendRotationPacket(minecraft, caster, scope.yaw, scope.pitch);
     }
@@ -405,10 +413,44 @@ public final class SwivelAimBridge {
             if (!Float.isFinite(yaw) || !Float.isFinite(pitch)) {
                 return null;
             }
+            rememberParticleAim(entity, yaw, pitch);
             return new AimRotation(yaw, pitch);
         } finally {
             endSwivelAim();
         }
+    }
+
+    private static void rememberParticleAim(Entity entity, float yaw, float pitch) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (entity == null || entity != minecraft.player) {
+            return;
+        }
+        cachedParticleSource = entity;
+        cachedParticleYaw = yaw;
+        cachedParticlePitch = pitch;
+        cachedParticleAimExpiryTick = entity.tickCount + 40;
+    }
+
+    private static AimRotation cachedParticleAim(Entity sourceEntity) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Entity player = minecraft.player;
+        if (player == null || sourceEntity != player || sourceEntity != cachedParticleSource
+                || player.tickCount > cachedParticleAimExpiryTick) {
+            return null;
+        }
+        return new AimRotation(cachedParticleYaw, cachedParticlePitch);
+    }
+
+    /** Replaces server-supplied particle angles with the locally sampled Orbit Camera aim. */
+    public static float particleYaw(Entity sourceEntity, float originalYaw) {
+        AimRotation aim = cachedParticleAim(sourceEntity);
+        return aim != null ? aim.yaw() : originalYaw;
+    }
+
+    /** Replaces server-supplied particle angles with the locally sampled Orbit Camera aim. */
+    public static float particlePitch(Entity sourceEntity, float originalPitch) {
+        AimRotation aim = cachedParticleAim(sourceEntity);
+        return aim != null ? aim.pitch() : originalPitch;
     }
 
     private static boolean isSpellEngineMeleeActivation() {
