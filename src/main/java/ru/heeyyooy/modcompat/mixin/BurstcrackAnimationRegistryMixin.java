@@ -27,18 +27,18 @@ public abstract class BurstcrackAnimationRegistryMixin {
             ResourceLocation identifier,
             CallbackInfoReturnable<Object> cir
     ) {
-        if (identifier == null) {
+        if (identifier == null || !"mrpg_lib".equals(identifier.getNamespace())) {
             return;
         }
 
-        String animationId = identifier.toString();
-        if (!"mrpg_lib:burstcrack_cast".equals(animationId)
-                && !"mrpg_lib:burstcrack_release".equals(animationId)) {
+        String animationPath = identifier.getPath();
+        if (!"burstcrack_cast".equals(animationPath)
+                && !"burstcrack_release".equals(animationPath)) {
             return;
         }
 
         Object original = cir.getReturnValue();
-        Object normalized = BurstcrackAnimationAccess.normalize(original, animationId);
+        Object normalized = BurstcrackAnimationAccess.normalize(original);
         if (normalized != original) {
             cir.setReturnValue(normalized);
         }
