@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Force EMF to restore the local Forcemaster player's vanilla CEM part transforms before resource-pack animations run and again after the render state is released. This prevents Spell Engine / PlayerAnimator poses, including the two-handed Knuckle attack pose that affects both arms, torso and legs, from remaining in the custom player model after the animation ends.
-- Reset both PlayerModel arm Y pivots before PlayerAnimator applies each frame when Forcemaster is installed. The Forcemaster one- and two-handed Knuckle clips animate absolute arm Y positions, but PlayerAnimator's own default-pivot reset restores arm X/Z and omits Y, leaving the last attack pose stuck after the animation ends.
+- Restore both PlayerModel arm and sleeve Y pivots after PlayerAnimator finishes its active clip. Use the correct vanilla baseline for standing (2.0) and crouching (5.2), so one- and two-handed Knuckle attack poses cannot leave a stale arm height after using skills while sneaking. Do not alter the model while PlayerAnimator is still animating.
 - Prevent PlayerAnimator from producing NaN transforms when Spell Engine starts a zero-duration fade-in (beginTick = 0), fixing EMF/Fresh Animations player-model disappearance during Forcemaster skills such as Burstcrack.
 
 ## 1.0.6
