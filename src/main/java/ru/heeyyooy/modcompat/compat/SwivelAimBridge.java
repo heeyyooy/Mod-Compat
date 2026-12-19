@@ -57,11 +57,7 @@ public final class SwivelAimBridge {
         PICKUP_ACTION.remove();
     }
 
-    /**
-     * True only while Interactic's raycast is executing inside the temporary Swivel aim scope.
-     * The rendered camera, rather than the player's eye position, is the source of the visible
-     * crosshair ray in third-person Orbit Camera.
-     */
+    /** True only while Interactic's local raycast is executing in a Swivel aim scope. */
     public static boolean isPickupOrbitRayActive(Entity cameraEntity) {
         Minecraft minecraft = Minecraft.getInstance();
         return Boolean.TRUE.equals(AIM_STARTED.get())
@@ -69,7 +65,7 @@ public final class SwivelAimBridge {
                 && cameraEntity == minecraft.player;
     }
 
-    /** Returns the actual rendered camera position for Orbit Camera item targeting. */
+    /** Actual rendered camera origin used by the crosshair in Swivel Orbit Camera. */
     public static Vec3 pickupRayStart(Entity cameraEntity, float partialTicks) {
         if (!isPickupOrbitRayActive(cameraEntity)) {
             return cameraEntity.getEyePosition(partialTicks);
@@ -80,16 +76,21 @@ public final class SwivelAimBridge {
         if (camera.isInitialized() && camera.getEntity() == cameraEntity) {
             return camera.getPosition();
         }
-
         return cameraEntity.getEyePosition(partialTicks);
     }
 
-    /**
-     * Swivel's beginAim temporarily synchronizes the player's rotation to the orbit-camera aim.
-     * Use that synchronized vector rather than Camera.getLookVector(): it keeps the item ray and
-     * the server-side pickup validation on the exact same yaw/pitch convention.
-     */
+    /** Actual rendered camera direction used by the crosshair in Swivel Orbit Camera. */
     public static Vec3 pickupRayDirection(Entity cameraEntity, float partialTicks) {
+        if (!isPickupOrbitRayActive(cameraEntity)) {
+            return cameraEntity.getViewVector(partialTicks);
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+        var camera = minecraft.gameRenderer.getMainCamera();
+        if (camera.isInitialized() && camera.getEntity() == cameraEntity) {
+            var look = camera.getLookVector();
+            return new Vec3(look.x(), look.y(), look.z());
+        }
         return cameraEntity.getViewVector(partialTicks);
     }
 
@@ -98,10 +99,8 @@ public final class SwivelAimBridge {
         AIM_STARTED.remove();
 
         Minecraft minecraft = Minecraft.getInstance();
-        if (cameraEntity == null || cameraEntity != minecraft.player) {
-            return;
-        }
-        if (!ModList.get().isLoaded("swivel")) {
+        if (cameraEntity == null || cameraEntity != minecraft.player
+                || !ModList.get().isLoaded("swivel")) {
             return;
         }
 
@@ -163,20 +162,13 @@ public final class SwivelAimBridge {
             return;
         }
 
-        // Finish Swivel's temporary aim scope, then turn the local model toward that same
-        // camera direction. This runs before Spell Engine sends its cast/target packet, so both
-        // the player model and server-side spell particles/projectiles use the crosshair aim.
         endSwivelAim();
         rememberParticleAim(caster, scope.yaw, scope.pitch);
         applyRotation(caster, scope.yaw, scope.pitch);
         sendRotationPacket(minecraft, caster, scope.yaw, scope.pitch);
     }
 
-    /**
-     * Called immediately before a charged cast's release packet. This refreshes the player's
-     * server-visible facing from the current Orbit Camera direction, even if the last target
-     * update happened just before the player released the spell key.
-     */
+    /** Aligns the player's server-visible facing with the current Orbit Camera direction. */
     public static void alignPlayerToOrbitAim(Entity cameraEntity) {
         Minecraft minecraft = Minecraft.getInstance();
         if (cameraEntity == null || cameraEntity != minecraft.player
@@ -193,21 +185,13 @@ public final class SwivelAimBridge {
         sendRotationPacket(minecraft, cameraEntity, aim.yaw(), aim.pitch());
     }
 
-    /**
-     * Keeps the local player model facing Swivel's crosshair while a spell hotbar key or
-     * an entity-attack input is held. The player rotation is refreshed after vanilla movement
-     * processing, so WASD can continue to move independently while the model keeps facing aim.
-     * The lock ends immediately when the key is released or the selected spell enters cooldown.
-     */
+    /** Keeps the local player model facing Swivel's crosshair while an aimed action is held. */
     public static void tickAimLock(Entity player) {
         Minecraft minecraft = Minecraft.getInstance();
         if (player == null || player != minecraft.player
                 || minecraft.screen != null
-                || !ModList.get().isLoaded("swivel")) {
-            return;
-        }
-
-        if (!isAimLockActive(minecraft)) {
+                || !ModList.get().isLoaded("swivel")
+                || !isAimLockActive(minecraft)) {
             return;
         }
 
@@ -220,12 +204,7 @@ public final class SwivelAimBridge {
         sendRotationPacket(minecraft, player, aim.yaw(), aim.pitch());
     }
 
-    /**
-     * Rewrites the rotation fields of vanilla movement packets while an aimed action is active.
-     * A standalone rotation packet is not enough: LocalPlayer can send another movement packet
-     * later in the same tick with Swivel's movement-facing yaw, overwriting the server-facing
-     * direction before Spell Engine emits its particles or melee FX.
-     */
+    /** Rewrites movement packets while a spell or entity-attack aim lock is active. */
     public static void alignMovementPacket(ServerboundMovePlayerPacket packet) {
         Minecraft minecraft = Minecraft.getInstance();
         if (packet == null || minecraft.screen != null || !packet.hasRotation()
@@ -256,8 +235,6 @@ public final class SwivelAimBridge {
                 && minecraft.hitResult instanceof EntityHitResult;
         boolean spellEngineLoaded = ModList.get().isLoaded("spell_engine");
         boolean spellHeld = spellEngineLoaded && isSpellHotbarKeyHeld(minecraft);
-        // Spell Engine's scheduled melee attack continues after the hotbar key is released.
-        // Keep the aim lock until its active hit/animation timeline has finished.
         boolean meleeAttackActive = spellEngineLoaded && hasActiveSkillAttack(player);
         return attackHeld || spellHeld || meleeAttackActive;
     }
@@ -359,9 +336,7 @@ public final class SwivelAimBridge {
 
     /**
      * Spell Engine's melee momentum is calculated from the player's body yaw. With Swivel's
-     * Orbit Camera (especially while running with a different movement direction), that yaw is
-     * deliberately not the crosshair direction. Replace only the forward-momentum vector that
-     * Spell Engine applies when a melee skill activates. The paired X/Z hooks share one snapshot.
+     * Orbit Camera, replace only the forward-momentum vector applied by a melee skill.
      */
     public static double spellEngineMeleeMomentumX(Entity entity, double original) {
         return spellEngineMeleeMomentumComponent(entity, original, true);
@@ -391,11 +366,7 @@ public final class SwivelAimBridge {
             return original;
         }
 
-        // Send the same aim to the server before Spell Engine sends AttackFxBroadcast.
-        // That packet carries the release particles/model effects for the melee skill.
         if (xAxis) {
-            // Spell Engine activates the melee animation immediately after applying momentum.
-            // Rotate the local model now as well as the server, before its AttackFxBroadcast.
             applyRotation(entity, aim.yaw(), aim.pitch());
             sendRotationPacket(minecraft, entity, aim.yaw(), aim.pitch());
         }
@@ -419,20 +390,17 @@ public final class SwivelAimBridge {
         }
 
         if (pickupAction && targetedItem != null) {
-            // Aim from the player's own eye to the exact item selected by Interactic.
-            // This removes the camera/player parallax and keeps the same direction active
-            // until Interactic has sent its server-side pickup request.
+            // Close Swivel's temporary aim scope first, then set the exact player-eye angle
+            // that the server-side Interactic raycast will use for PickupPayload validation.
             Vec3 delta = targetedItem.getBoundingBox().getCenter()
                     .subtract(cameraEntity.getEyePosition(1.0F));
             double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
             float yaw = (float) (Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90.0);
             float pitch = (float) -Math.toDegrees(Math.atan2(delta.y, horizontal));
 
+            endSwivelAim();
             applyRotation(cameraEntity, yaw, pitch);
             sendRotationPacket(minecraft, cameraEntity, yaw, pitch);
-
-            // Do not call Swivel's endAim here: restoring the old rotation before
-            // Interactic sends PickupPayload can make the server raycast miss the item.
             return;
         }
 
@@ -478,11 +446,7 @@ public final class SwivelAimBridge {
         return new AimRotation(cachedParticleYaw, cachedParticlePitch);
     }
 
-    /**
-     * Samples Orbit Camera directly for local-player particles. This deliberately does not
-     * depend on hotbar-key polling: Spell Engine calls ParticleHelper.play from its cast-tick
-     * animation hook, and that call itself proves a cast-particle batch is being emitted.
-     */
+    /** Samples Orbit Camera for local-player particles emitted by Spell Engine. */
     public static float[] localPlayerParticleRotation(
             Entity sourceEntity, float originalYaw, float originalPitch) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -498,13 +462,11 @@ public final class SwivelAimBridge {
         return new float[]{aim.yaw(), aim.pitch()};
     }
 
-    /** Replaces server-supplied particle angles with the locally sampled Orbit Camera aim. */
     public static float particleYaw(Entity sourceEntity, float originalYaw) {
         AimRotation aim = cachedParticleAim(sourceEntity);
         return aim != null ? aim.yaw() : originalYaw;
     }
 
-    /** Replaces server-supplied particle angles with the locally sampled Orbit Camera aim. */
     public static float particlePitch(Entity sourceEntity, float originalPitch) {
         AimRotation aim = cachedParticleAim(sourceEntity);
         return aim != null ? aim.pitch() : originalPitch;
