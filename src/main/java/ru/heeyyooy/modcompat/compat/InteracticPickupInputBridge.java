@@ -184,7 +184,7 @@ public final class InteracticPickupInputBridge {
         pickupPressConsumed = false;
         clearPendingPickup();
         PunchyPickupBridge.clearPendingFoodUseMoment();
-        minecraft.startUseItem();
+        ((ru.heeyyooy.modcompat.mixin.MinecraftUseInvoker) (Object) minecraft).modcompat$invokeStartUseItem();
     }
 
     private static boolean isConsumable(ItemStack stack) {
