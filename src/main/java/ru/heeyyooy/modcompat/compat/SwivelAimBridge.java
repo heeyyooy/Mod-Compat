@@ -172,7 +172,6 @@ public final class SwivelAimBridge {
     public static void alignPlayerToOrbitAim(Entity cameraEntity) {
         Minecraft minecraft = Minecraft.getInstance();
         if (cameraEntity == null || cameraEntity != minecraft.player
-                || isMountedOnHorse(cameraEntity)
                 || !ModList.get().isLoaded("swivel")) {
             return;
         }
@@ -191,7 +190,7 @@ public final class SwivelAimBridge {
         Minecraft minecraft = Minecraft.getInstance();
         if (player == null || player != minecraft.player
                 || minecraft.screen != null
-                || isMountedOnHorse(player)
+                || shouldSuppressMountedAttackRotation(player)
                 || !ModList.get().isLoaded("swivel")
                 || !isAimLockActive(minecraft)) {
             return;
@@ -216,7 +215,7 @@ public final class SwivelAimBridge {
         Entity player = minecraft.player;
         // Never send Orbit Camera aim as rider rotation while mounted on a horse.
         // The entity attack packet already identifies the crosshair target.
-        if (isMountedOnHorse(player) || !isAimLockActive(minecraft)) {
+        if (shouldSuppressMountedAttackRotation(player) || !isAimLockActive(minecraft)) {
             return;
         }
 
@@ -231,8 +230,22 @@ public final class SwivelAimBridge {
         accessor.modcompat$setXRot(aim.pitch());
     }
 
-    private static boolean isMountedOnHorse(Entity entity) {
+    public static boolean isMountedOnHorse(Entity entity) {
         return entity != null && entity.getVehicle() instanceof AbstractHorse;
+    }
+
+    /**
+     * While attacking an entity from horseback, retain the rider's current body rotation.
+     * The crosshair hit result remains the attack target; no rider turn is needed for the packet.
+     */
+    public static boolean shouldSuppressMountedAttackRotation(Entity entity) {
+        Minecraft minecraft = Minecraft.getInstance();
+        return entity != null
+                && entity == minecraft.player
+                && minecraft.screen == null
+                && isMountedOnHorse(entity)
+                && minecraft.options.keyAttack.isDown()
+                && minecraft.hitResult instanceof EntityHitResult;
     }
 
     private static boolean isAimLockActive(Minecraft minecraft) {
