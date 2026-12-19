@@ -2,11 +2,12 @@
 
 ## Unreleased
 
-- Keep the Punchy pickup animation tied to a local Interactic right-click raycast; walking into an item and collecting it automatically never starts the animation.
-- For food and drinks, protect the pickup interaction clip above Punchy's normal use layer until it finishes. The server pickup packet is used only to confirm the exact targeted item was collected by the local player; when the pickup clip has also finished and RMB is still held, Mod Compat replays vanilla item use so eating or drinking starts immediately after the pickup animation.
-- Keep the held-use lock active while the targeted pickup is pending, then release it for the confirmed food-use transition. A quick release/re-press starts a fresh action.
-- Preserve Punchy's normal synthetic use input for non-consumable items.
-- Use the pickup packet only as a narrowly matched acknowledgement; it does not trigger pickup animations and cannot cause automatic pickups to animate.
+- Replace the food-specific pickup path with one unified manual-pickup transaction. Every targeted Interactic pickup starts the same Punchy interaction clip immediately, regardless of which item was in the hand when RMB was pressed or which item was just dropped.
+- Keep the matching item-entity ID and physical RMB-press ID until the server confirms that exact item was collected by the local player. Releasing RMB no longer discards an in-flight pickup acknowledgement, and a later click cannot inherit the earlier press.
+- Start food or drink use only when both independent events have occurred: the exact targeted pickup was confirmed by the server, and Punchy reported the pickup clip's normal `finish` phase. A replaced or stopped clip never triggers eating.
+- At the transition, inspect the current main-hand stack rather than the stack present at the original click. If the same physical RMB press is still held and the current item is food or drink, invoke the normal client game-mode item-use path and notify Punchy of the use input.
+- Keep automatic proximity pickup animation-free. The server packet is only an acknowledgement for a prior local raycast and never starts an animation by itself.
+- Remove the old conditional food/non-food animation split and the private Minecraft.startUseItem invoker; resumed food use goes through MultiPlayerGameMode.useItem so Interactic cannot misread it as another dropped-item pickup.
 
 - Add a second targeted guard at `PlayerAnimationRegistry.getAnimation`: when Spell Engine requests `mrpg_lib:burstcrack_cast` or `mrpg_lib:burstcrack_release`, inspect the loaded keyframe data and replace any zero-`beginTick` clip with a copied animation using `beginTick = 1`. Log the observed value so the runtime log confirms whether the override was selected or the fallback corrected it.
 - Bundle targeted resource overrides for More RPG Library Burstcrack cast and release animations, changing only `beginTick` from `0` to `1`. Spell Engine uses this field as the PlayerAnimator fade-in length, so both Burstcrack phases now use a valid one-tick fade before player-model transforms are evaluated. The optional `mrpg_lib` dependency orders Mod Compat after More RPG Library so its namespaced animation resources can override the originals; user resource packs remain separate and can still override the files.
@@ -21,50 +22,5 @@
 
 ## 1.0.5
 
-- Add Interactic Renewed 0.2.3+1.21.1 + Punchy! 3.2b compatibility. When the client receives the server-confirmed item-pickup packet for the local player, call Punchy's public `PunchyApi.use(true)` so the normal main-hand use/interaction animation plays instead of a combat swing. This covers successful Interactic right-click pickups and automatic pickups, and does not animate failed pickup attempts or pickups by other players.
-- Keep Punchy optional and access its API reflectively, so Mod Compat still loads normally without Punchy installed.
-
-
-## 1.0.4
-
-- Replace the inventory-only Spatial GUI workaround with one global screen policy: while the local player rides a FAUNA / Book of Dragons mount, `SpatialGUIClient.shouldHookScreen` returns false for every screen, including EMI, QuestLog and third-party interfaces.
-- Keep HUD, hotbar and crosshair visible while mounted; allow already-open screens to render in vanilla 2D and suppress Spatial GUI close animations until dismount.
-- Preserve the user's saved Spatial GUI and Swivel settings; normal behavior resumes after dismount.
-
-
-## 1.0.3
-
-- Fix Swivel 1.2.0 Orbit Camera suppression at its actual activation gate: force `SwivelRuntime.wanted(Minecraft)` to return false while the local player rides a FAUNA mount. Swivel's `updateState()` then deactivates its `OrbitCamera` instance.
-- Preserve the user's saved `SwivelConfig.enabled` setting. Orbit Camera resumes according to that setting after dismount.
-- Keep the existing Spatial GUI player-inventory 2D workaround unchanged.
-
-
-## 1.0.2
-
-- Apply the Book of Dragons / FAUNA Engine compatibility whenever the local player is riding a `FaunaBase` mount, not only while `isFlying()` is true. Orbit Camera is bypassed and the player inventory stays in vanilla 2D both while mounted on the ground and during flight.
-- Detect FAUNA mounts by walking the vehicle's superclass chain, avoiding reflective method invocation and tolerating subclasses.
-- Log when the local player mounts or dismounts a detected FAUNA entity so the runtime compatibility path can be verified in `latest.log`.
-
-
-## 1.0.1
-
-- Temporarily suppress Swivel's active Orbit Camera state while the local player is riding a flying Book of Dragons / FAUNA Engine mount. The saved Swivel setting is not changed, and normal camera behavior resumes when flight ends or the player dismounts.
-- Keep player and creative inventory screens out of Spatial GUI while riding a flying FAUNA mount, leaving the vanilla 2D inventory available and other Spatial GUI screens untouched.
-- Detect FAUNA Engine's `FaunaBase.isFlying()` API reflectively, keeping Book of Dragons and FAUNA Engine optional.
-- Make the Windows Gradle bootstrap compatible with Windows PowerShell 5.1 by extracting the distribution through the two-argument .NET ZipFile API instead of Expand-Archive.
-
-
-## 1.0.0
-
-- Initial release of the modular Mod Compat addon for NeoForge 1.21.1.
-- Hide Swivel's Orbit Camera crosshair while Spatial GUI is actively displaying a 3D screen.
-- Make Interactic Renewed's dropped-item tooltip and pickup raycast follow the Swivel orbit-camera direction.
-- When right-clicking a targeted dropped item, aim the player directly at that item and synchronize the rotation before Interactic sends its pickup request.
-- Guard Veil 4.3.2's OpenGL debug-group stack against unmatched pops while Spatial GUI is active or closing, preventing the reported GL_STACK_UNDERFLOW without changing Sable rendering or physics.
-- Hide Dynamic Surroundings 0.4.9's Configure Sounds and Attributions buttons from the Music & Sounds screen while keeping its Done button and sound features intact.
-- Hide Sable 2.0.6's Sub-Level Settings button while keeping Sable and sub-level functionality enabled.
-- For the tested Diegesis 1.0.0-beta.27 + Deck the Fir 1.0.0 combination, preserve Diegesis station-puppet control when an EMF player model is present; pause only that player's EMF CEM animation while a visible Diegesis body animation is active, then resume it afterward.
-- Synchronize visible Diegesis body animations used by Hands-On Furniture 1.4.0 and Hands-On Delight 1.10.0 with EMF's per-player CEM animation.
-- Keep all target mods optional and all compatibility hooks client-side.
-- Add Swivel + Spell Engine compatibility for RPG Series: refresh spell targets from the Orbit Camera direction; continuously rotate the local player model and synchronize its aim to the server while a spell key is held; stop the lock on key release or spell cooldown; align normal entity attacks and sword swings to the Orbit Camera crosshair.
-- Build locally and in GitHub Actions on Windows with PowerShell using `./gradlew.bat clean build`. The self-bootstrapping launcher downloads Gradle 9.2.1 when it is not already installed in its local Gradle directory.
+- Add Interactic Renewed 0.2.3+1.21.1 + Punchy! 3.2b compatibility. When the client receives the server-confirmed item-pickup packet for the local player, call Punchy's public `PunchyApi.use(true)` so the normal main-hand use/interaction animation plays. Failed pickups and items collected by other players do not play an animation.
+- Keep Interactic and Punchy optional at runtime. The compatibility mixin is loaded without a hard dependency on either mod.
