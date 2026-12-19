@@ -14,29 +14,35 @@ final class PunchyApiPickupCompat {
     private PunchyApiPickupCompat() {
     }
 
-    static void play(boolean foodInMainHand) {
-        // Preserve the usual Punchy use event so packs and API listeners still hear it.
-        PunchyApi.use(true);
-
-        if (!foodInMainHand) {
+    static void play(boolean consumableInMainHand) {
+        if (!consumableInMainHand) {
+            // Preserve the original Punchy interaction input for ordinary items.
+            PunchyApi.use(true);
             return;
         }
 
-        // Punchy's "use" choice for food is its consume animation. An Interactic
-        // pickup is an interaction, so play the same built-in "interact" clip that
-        // Punchy uses as the default for its interaction entry instead.
+        // Do not publish a synthetic use input for food or drinks: that is an actual
+        // use/eating moment to Punchy and starts the consume animation and its effects.
+        // Interactic pickup is a separate world interaction, so play Punchy's built-in
+        // interaction clip directly. Slow the standard 5.4x interact rate back to the
+        // authored rate, blend it in/out, and disable the procedural kick that caused
+        // the abrupt snap at the start of the pickup gesture.
         long ticket = PunchyApi.playClip(
                 "modcompat",
                 PunchyApi.ClipRequest.named("interact")
                         .hand(true)
+                        .speed(1.0F / 5.4F)
+                        .blendIn(0.08F)
+                        .blendOut(0.12F)
                         .priority(PunchyApi.CLIP_TWO_HANDED)
+                        .kick(false)
                         .protect(true));
 
         if (ticket == 0L) {
             LOGGER.warn("[Mod Compat] Punchy did not start the food-pickup interaction clip. "
                     + "Check that Punchy is active and its built-in 'interact' clip is available.");
         } else {
-            LOGGER.debug("[Mod Compat] Started Punchy food-pickup interaction clip (ticket {}).", ticket);
+            LOGGER.debug("[Mod Compat] Started smooth Punchy food-pickup interaction clip (ticket {}).", ticket);
         }
     }
 }
