@@ -29,8 +29,11 @@ public final class BetterGrassifySnappyAccess {
     private record RenderedBlock(BlockPos pos, BlockState state, BlockAndTintGetter level) {
     }
 
-    private static final ThreadLocal<Deque<RenderedBlock>> RENDER_STACK =
-            ThreadLocal.withInitial(ArrayDeque::new);
+    private record RenderFrame(RenderedBlock block) {
+    }
+
+    private static final RenderFrame EMPTY_FRAME = new RenderFrame(null);
+    private static final ThreadLocal<Deque<RenderFrame>> RENDER_STACK = new ThreadLocal<>();
 
     private static volatile Field posField;
     private static volatile Field stateField;
@@ -43,11 +46,16 @@ public final class BetterGrassifySnappyAccess {
 
     /** Called at the start of Snappy's block-copy render method. */
     public static void beginSnappyRender(Object renderState) {
-        if (renderState == null || !SNAPPY_RENDER_STATE.equals(renderState.getClass().getName()) || unavailable) {
+        if (renderState == null || !SNAPPY_RENDER_STATE.equals(renderState.getClass().getName())) {
             return;
         }
 
         try {
+            if (unavailable) {
+                push(EMPTY_FRAME);
+                return;
+            }
+
             initialize(renderState.getClass());
 
             BlockPos pos = (BlockPos) posField.get(renderState);
@@ -55,18 +63,24 @@ public final class BetterGrassifySnappyAccess {
             Object rawLevel = levelField.get(renderState);
 
             if (pos == null || state == null || !(rawLevel instanceof BlockAndTintGetter level)) {
+                push(EMPTY_FRAME);
                 return;
             }
 
-            RENDER_STACK.get().push(new RenderedBlock(pos.immutable(), state, level));
+            push(new RenderFrame(new RenderedBlock(pos.immutable(), state, level)));
         } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
             unavailable = true;
+            push(EMPTY_FRAME);
         }
     }
 
     /** Called when Snappy finishes drawing the block copy. */
     public static void endSnappyRender() {
-        Deque<RenderedBlock> stack = RENDER_STACK.get();
+        Deque<RenderFrame> stack = RENDER_STACK.get();
+        if (stack == null) {
+            return;
+        }
+
         if (!stack.isEmpty()) {
             stack.pop();
         }
@@ -81,13 +95,13 @@ public final class BetterGrassifySnappyAccess {
      * BlockAndTintGetter operations still go to Snappy's original render view.
      */
     public static BlockAndTintGetter worldForGrassify(BlockAndTintGetter originalView) {
-        Deque<RenderedBlock> stack = RENDER_STACK.get();
-        if (stack.isEmpty() || originalView == null) {
+        Deque<RenderFrame> stack = RENDER_STACK.get();
+        if (stack == null || stack.isEmpty() || originalView == null) {
             return originalView;
         }
 
-        RenderedBlock rendered = stack.peek();
-        if (!rendered.state().is(Blocks.GRASS_BLOCK)) {
+        RenderedBlock rendered = stack.peek().block();
+        if (rendered == null || !rendered.state().is(Blocks.GRASS_BLOCK)) {
             return originalView;
         }
 
@@ -112,6 +126,15 @@ public final class BetterGrassifySnappyAccess {
                     }
                 }
         );
+    }
+
+    private static void push(RenderFrame frame) {
+        Deque<RenderFrame> stack = RENDER_STACK.get();
+        if (stack == null) {
+            stack = new ArrayDeque<>();
+            RENDER_STACK.set(stack);
+        }
+        stack.push(frame);
     }
 
     private static void initialize(Class<?> renderStateClass) throws ReflectiveOperationException {
