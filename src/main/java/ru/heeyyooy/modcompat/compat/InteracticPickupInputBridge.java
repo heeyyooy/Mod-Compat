@@ -13,8 +13,10 @@ import net.neoforged.fml.ModList;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -231,14 +233,28 @@ public final class InteracticPickupInputBridge {
                 if (clientTick - pending.createdTick > PENDING_PICKUP_TIMEOUT_TICKS) {
                     pendingIterator.remove();
                     PENDING_BY_TICKET.remove(pending.ticket);
-                    if (blockedPressId == pending.pressId) {
-                        blockedPressId = 0L;
-                    }
+                    // Do not turn a failed/late pickup attempt into item use while
+                    // the original RMB press is still held. The lock ends on release.
                 }
             }
             if (queue.isEmpty()) {
                 entries.remove();
             }
+        }
+
+        // The hand can change on a hotbar-scroll event in the same short window
+        // as the pickup acknowledgement. Keep the completed transaction until
+        // that input has settled, and re-check the live hand each client tick.
+        List<PendingPickup> ready = new ArrayList<>();
+        for (ArrayDeque<PendingPickup> queue : PENDING_BY_ENTITY.values()) {
+            for (PendingPickup pending : queue) {
+                if (pending.pickupConfirmed && pending.animationFinished && !pending.animationAborted) {
+                    ready.add(pending);
+                }
+            }
+        }
+        for (PendingPickup pending : ready) {
+            tryCompletePickup(pending, minecraft);
         }
     }
 
@@ -249,26 +265,38 @@ public final class InteracticPickupInputBridge {
             return;
         }
 
-        removePendingPickup(pending);
-        if (blockedPressId == pending.pressId) {
-            blockedPressId = 0L;
-        }
-
         // Only the same uninterrupted physical press may flow into item use.
         // A release/re-press is a separate action and must not be consumed here.
         if (minecraft == null
                 || minecraft.player == null
                 || minecraft.gameMode == null
-                || minecraft.screen != null
                 || activePressId != pending.pressId
-                || !minecraft.options.keyUse.isDown()
-                || minecraft.player.isUsingItem()) {
+                || !minecraft.options.keyUse.isDown()) {
+            removePendingPickup(pending);
+            if (blockedPressId == pending.pressId) {
+                blockedPressId = 0L;
+            }
+            return;
+        }
+
+        if (minecraft.screen != null || minecraft.player.isUsingItem()) {
+            removePendingPickup(pending);
+            if (blockedPressId == pending.pressId) {
+                blockedPressId = 0L;
+            }
             return;
         }
 
         ItemStack mainHand = minecraft.player.getMainHandItem();
         if (!isFoodOrDrink(mainHand)) {
+            // Do not guess from the hand at the original click. Wait for the
+            // current hotbar selection while the same RMB press is still held.
             return;
+        }
+
+        removePendingPickup(pending);
+        if (blockedPressId == pending.pressId) {
+            blockedPressId = 0L;
         }
 
         // Bypass Minecraft.startUseItem so Interactic cannot reinterpret the
