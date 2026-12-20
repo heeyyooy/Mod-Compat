@@ -1449,13 +1449,18 @@ public final class SwivelAimBridge {
         }
         boolean stateActive = updateMountedCombatState(rider);
         MountedCombatState state = mountedCombatState;
-        // Reject only a direct write of the temporary attack aim. All other yaw changes,
-        // including normal movement steering, remain available while attacking.
+        // Swivel's Orbit aim changes every frame while the attack/release window remains active.
+        // Comparing only with state.aimYaw() (captured when the click began) lets a later camera
+        // yaw through and turns the horse toward the crosshair. Compare against the live camera
+        // yaw instead; independent WASD steering remains allowed whenever it differs from that aim.
         float steeringYaw = getMountedSteeringYaw(rider);
+        AimRotation liveAim = readMountedOrbitAim(rider);
+        float combatAimYaw = liveAim != null ? liveAim.yaw() : state == null ? Float.NaN : state.aimYaw();
         boolean requestedAimYaw = stateActive && state != null
                 && state.vehicle() == entity
-                && Math.abs(net.minecraft.util.Mth.wrapDegrees(requestedYaw - state.aimYaw())) < 0.5F
-                && Math.abs(net.minecraft.util.Mth.wrapDegrees(steeringYaw - state.aimYaw())) >= 1.0F;
+                && Float.isFinite(combatAimYaw)
+                && Math.abs(net.minecraft.util.Mth.wrapDegrees(requestedYaw - combatAimYaw)) < 1.0F
+                && Math.abs(net.minecraft.util.Mth.wrapDegrees(steeringYaw - combatAimYaw)) >= 1.0F;
         boolean preserve = requestedAimYaw;
         boolean shouldLogYawGate = preserve
                 ? lastHorseYawWriteLogTick != rider.tickCount
@@ -1467,7 +1472,7 @@ public final class SwivelAimBridge {
             LOGGER.info(
                     "[Mod Compat][Horse Steering] stage=HORSE_SET_Y_ROT_GATE tick={} "
                             + "decision={} reason={} requestedYaw={} currentHorseYaw={} "
-                            + "keys={} actionInputActive={} savedCombatState={} horseMotion={} caller={}",
+                            + "keys={} actionInputActive={} liveOrbitAimYaw={} steeringYaw={} savedCombatState={} horseMotion={} caller={}",
                     rider.tickCount,
                     preserve ? "CANCELLED" : "ALLOWED",
                     preserve ? "temporary_orbit_attack_aim_is_not_steering_heading" : "independent_steering_rotation_allowed",
@@ -1475,6 +1480,8 @@ public final class SwivelAimBridge {
                     entity.getYRot(),
                     describeControls(minecraft),
                     actionInputActive,
+                    liveAim == null ? "n/a" : liveAim.yaw(),
+                    steeringYaw,
                     describeCombatState(entity),
                     describeMotion(entity),
                     describeRotationCallers()
