@@ -93,10 +93,6 @@ public final class MountedHorseCombatState {
     }
 
     /**
-     * Rotation returned to AbstractHorse.tickControlled. It is the saved horse rotation,
-     * never the rider's current combat aim.
-     */
-    /**
      * Updates only the independent mount heading on the client. The rider's Orbit aim and
      * the action-state expiry remain unchanged.
      */
@@ -159,6 +155,10 @@ public final class MountedHorseCombatState {
         }
     }
 
+    /**
+     * Rotation returned to AbstractHorse.tickControlled. It is the saved horse rotation,
+     * never the rider's current combat aim.
+     */
     public static Vec2 controlledRotation(AbstractHorse horse, Player rider) {
         State state = getActiveState(horse, rider);
         if (state == null) {
