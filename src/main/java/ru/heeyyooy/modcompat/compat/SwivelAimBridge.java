@@ -927,22 +927,33 @@ public final class SwivelAimBridge {
         endSwivelAim();
     }
 
+    /**
+     * Reads the rendered camera direction directly. Swivel's Orbit Camera already owns the
+     * main Camera rotation; the player's entity yaw intentionally remains the horse heading.
+     * Do not use SwivelRuntime reflection here: combat aim must not depend on private APIs.
+     */
     private static AimRotation readOrbitAim(Entity entity) {
-        if (!startSwivelAim()) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (entity == null || entity != minecraft.player
+                || !ModList.get().isLoaded("swivel")) {
             return null;
         }
 
-        try {
-            float yaw = entity.getYRot();
-            float pitch = entity.getXRot();
-            if (!Float.isFinite(yaw) || !Float.isFinite(pitch)) {
-                return null;
-            }
-            rememberParticleAim(entity, yaw, pitch);
-            return new AimRotation(yaw, pitch);
-        } finally {
-            endSwivelAim();
+        var camera = minecraft.gameRenderer.getMainCamera();
+        if (!camera.isInitialized() || camera.getEntity() != entity) {
+            return null;
         }
+
+        var look = camera.getLookVector();
+        double horizontal = Math.sqrt(look.x * look.x + look.z * look.z);
+        float pitch = (float) -Math.toDegrees(Math.atan2(look.y, horizontal));
+        float yaw = (float) (Math.toDegrees(Math.atan2(look.z, look.x)) - 90.0);
+        if (!Float.isFinite(yaw) || !Float.isFinite(pitch)) {
+            return null;
+        }
+
+        rememberParticleAim(entity, yaw, pitch);
+        return new AimRotation(yaw, pitch);
     }
 
     private static void rememberParticleAim(Entity entity, float yaw, float pitch) {
