@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.heeyyooy.modcompat.compat.MountedHorseCombatState;
-import ru.heeyyooy.modcompat.compat.MountedCombatStatePayload;
 
 /** Starts the shared horse-heading state as soon as an aimed weapon begins use. */
 @Mixin(LivingEntity.class)
@@ -30,9 +29,6 @@ public abstract class SwivelMountedWeaponUseMixin {
                 || animation == UseAnim.CROSSBOW
                 || animation == UseAnim.SPEAR) {
             MountedHorseCombatState.begin(player, 8);
-            if (player.level().isClientSide) {
-                MountedCombatStatePayload.sendIfSupported();
-            }
         }
     }
 }
