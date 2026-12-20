@@ -8,7 +8,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 
@@ -310,13 +309,26 @@ public final class SwivelAimBridge {
         return current;
     }
 
-    public static Vec2 mountedHorseRiddenRotation(Entity vehicle, Entity rider) {
-        MountedAttackAim current = getMountedAttackAim(rider);
-        if (current == null || current.vehicle() != vehicle) {
-            return null;
+    /**
+     * Stops Swivel from steering the local player's horse toward the temporary attack aim.
+     * Capture the horse's current yaw on the first attempted turn, then cancel every further
+     * yaw change until the mounted attack window expires.
+     */
+    public static boolean shouldPreserveMountedVehicleYaw(Entity entity) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Entity rider = minecraft.player;
+        if (entity == null || rider == null || rider.getVehicle() != entity
+                || !(entity instanceof AbstractHorse)
+                || !ModList.get().isLoaded("swivel")) {
+            return false;
         }
 
-        return new Vec2(current.riderPitch() * 0.5F, current.vehicleYaw());
+        if (shouldCaptureMountedAttackHeading(rider)) {
+            captureMountedAttackHeading(rider);
+        }
+
+        MountedAttackAim current = getMountedAttackAim(rider);
+        return current != null && current.vehicle() == entity;
     }
 
     private static boolean shouldCaptureMountedAttackHeading(Entity entity) {
