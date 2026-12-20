@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec2;
@@ -294,6 +295,10 @@ public final class SwivelAimBridge {
                 || !ModList.get().isLoaded("swivel")
                 || !isMountedOnHorse(rider)) {
             return;
+        }
+
+        if (rider instanceof Player player) {
+            MountedHorseCombatState.begin(player, graceTicks);
         }
 
         Entity vehicle = rider.getVehicle();
