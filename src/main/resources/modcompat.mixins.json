@@ -26,7 +26,6 @@
     "SwivelPlayerAttackMixin",
     "SwivelMountedAttackRotationMixin",
     "SwivelMountedHorseAttackMixin",
-    "SwivelMountedPassengerRotationMixin",
     "BetterCombatMountedOrbitTargetMixin",
     "VeilDebugGroupStackMixin",
     "SpatialGuiDragonRidingMixin",
@@ -35,5 +34,11 @@
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "mixins": [
+    "SwivelMountedHorseTickControlledMixin",
+    "SwivelMountedCombatPlayerAttackStateMixin",
+    "SwivelMountedWeaponUseMixin",
+    "SwivelMountedPassengerRotationMixin"
+  ]
 }
