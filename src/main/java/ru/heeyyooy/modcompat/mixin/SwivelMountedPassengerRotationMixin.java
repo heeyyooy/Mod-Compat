@@ -33,7 +33,14 @@ public abstract class SwivelMountedPassengerRotationMixin {
             return;
         }
 
-        rider.setYBodyRot(rider.getYRot());
-        rider.setYHeadRot(rider.getYRot());
+        var aim = MountedHorseCombatState.aimRotation((AbstractHorse) horse, rider);
+        if (aim == null) {
+            return;
+        }
+
+        rider.setXRot(aim.x);
+        rider.xRotO = aim.x;
+        rider.setYBodyRot(aim.y);
+        rider.setYHeadRot(aim.y);
     }
 }
