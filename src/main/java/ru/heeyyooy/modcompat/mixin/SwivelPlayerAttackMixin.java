@@ -19,8 +19,10 @@ public abstract class SwivelPlayerAttackMixin {
     private void modcompat$alignBeforeEntityAttack(Entity target, CallbackInfo ci) {
         Entity player = (Entity) (Object) this;
         if (SwivelAimBridge.isMountedOnHorse(player)) {
+            SwivelAimBridge.logAttackTarget("PLAYER_ATTACK_BEFORE_AIM", player, target);
             SwivelAimBridge.beginMountedAttackExecution(player);
-        } else {
+            SwivelAimBridge.logAttackTarget("PLAYER_ATTACK_WITH_AIM", player, target);
+        } else
             SwivelAimBridge.alignPlayerToMountedCombatAim(player);
         }
     }
@@ -31,6 +33,9 @@ public abstract class SwivelPlayerAttackMixin {
             require = 0
     )
     private void modcompat$restoreMountedSteeringRotation(Entity target, CallbackInfo ci) {
-        SwivelAimBridge.endMountedAttackExecution((Entity) (Object) this);
+        Entity player = (Entity) (Object) this;
+        SwivelAimBridge.logAttackTarget("PLAYER_ATTACK_BEFORE_RESTORE", player, target);
+        SwivelAimBridge.endMountedAttackExecution(player);
+        SwivelAimBridge.logAttackTarget("PLAYER_ATTACK_AFTER_RESTORE", player, target);
     }
 }

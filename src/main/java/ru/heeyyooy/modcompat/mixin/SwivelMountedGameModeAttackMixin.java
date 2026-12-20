@@ -29,7 +29,9 @@ public abstract class SwivelMountedGameModeAttackMixin {
     ) {
         if (player == Minecraft.getInstance().player
                 && SwivelAimBridge.isMountedOnHorse(player)) {
+            SwivelAimBridge.logAttackTarget("GAME_MODE_ATTACK", player, target);
             SwivelAimBridge.alignPlayerToMountedCombatAim(player);
+            SwivelAimBridge.logAttackTarget("GAME_MODE_ATTACK_AFTER_ALIGN", player, target);
         }
     }
 }

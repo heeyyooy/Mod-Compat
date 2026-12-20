@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
+import ru.heeyyooy.modcompat.mixin.SwivelServerboundInteractPacketAccessor;
 
 /**
  * Keeps mounted movement on the horse heading while briefly supplying Orbit aim to actions.
@@ -42,8 +43,16 @@ public abstract class SwivelConnectionMovementMixin {
             return;
         }
 
-        if (packet instanceof ServerboundInteractPacket
-                || packet instanceof ServerboundUseItemPacket) {
+        if (packet instanceof ServerboundInteractPacket interactPacket) {
+            int targetId = ((SwivelServerboundInteractPacketAccessor) (Object) interactPacket)
+                    .modcompat$getEntityId();
+            SwivelAimBridge.logInteractPacket("BEFORE_ROTATION", targetId);
+            SwivelAimBridge.beginMountedActionPacketRotation();
+            SwivelAimBridge.logInteractPacket("READY_TO_SEND", targetId);
+            return;
+        }
+
+        if (packet instanceof ServerboundUseItemPacket) {
             SwivelAimBridge.beginMountedActionPacketRotation();
             return;
         }
@@ -68,8 +77,15 @@ public abstract class SwivelConnectionMovementMixin {
     )
     private void modcompat$restoreHorseRotationAfterAction(
             Packet<?> packet, CallbackInfo ci) {
-        if (packet instanceof ServerboundInteractPacket
-                || packet instanceof ServerboundUseItemPacket) {
+        if (packet instanceof ServerboundInteractPacket interactPacket) {
+            int targetId = ((SwivelServerboundInteractPacketAccessor) (Object) interactPacket)
+                    .modcompat$getEntityId();
+            SwivelAimBridge.logInteractPacket("QUEUED", targetId);
+            SwivelAimBridge.endMountedActionPacketRotation();
+            return;
+        }
+
+        if (packet instanceof ServerboundUseItemPacket) {
             SwivelAimBridge.endMountedActionPacketRotation();
             return;
         }

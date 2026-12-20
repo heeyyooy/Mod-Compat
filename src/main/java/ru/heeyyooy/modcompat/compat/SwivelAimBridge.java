@@ -1,5 +1,6 @@
 package ru.heeyyooy.modcompat.compat;
 
+import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import ru.heeyyooy.modcompat.mixin.SwivelServerboundMovementPacketAccessor;
@@ -9,15 +10,19 @@ import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 
 import java.lang.reflect.Method;
+import java.util.Locale;
+import org.slf4j.Logger;
 
 /** Calls Swivel's public aim helpers without requiring Swivel at compile time. */
 public final class SwivelAimBridge {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final ThreadLocal<Boolean> AIM_STARTED = new ThreadLocal<>();
     private static final ThreadLocal<Boolean> PICKUP_ACTION = new ThreadLocal<>();
     private static final ThreadLocal<SpellTargetScope> SPELL_TARGET_SCOPE = new ThreadLocal<>();
@@ -53,6 +58,180 @@ public final class SwivelAimBridge {
 
     private SwivelAimBridge() {
     }
+
+
+    /**
+     * Logs the exact crosshair result consumed by Minecraft when the player starts an attack.
+     * This is intentionally limited to mounted combat to avoid filling normal gameplay logs.
+     */
+    public static void logAttackInput(String stage, HitResult hitResult, Entity crosshairEntity) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Entity player = minecraft.player;
+        if (!isMountedOnHorse(player)) {
+            return;
+        }
+
+        var camera = minecraft.gameRenderer.getMainCamera();
+        boolean cameraReady = camera.isInitialized();
+        Vec3 cameraPosition = cameraReady ? camera.getPosition() : player.getEyePosition();
+        Vec3 cameraLook = Vec3.ZERO;
+        if (cameraReady) {
+            var look = camera.getLookVector();
+            cameraLook = new Vec3(look.x, look.y, look.z);
+        }
+
+        AimRotation orbitAim = readOrbitAim(player);
+        boolean orbitActive = isOrbitThirdPersonActive(player);
+        Entity hitEntity = hitResult instanceof EntityHitResult entityHit
+                ? entityHit.getEntity() : null;
+
+        LOGGER.info(
+                "[Mod Compat][Orbit Attack] stage={} tick={} playerRot=({}, {}) mount={} mountRot=({}, {}) "
+                        + "firstPerson={} swivelLoaded={} orbitThirdPersonActive={} cameraReady={} "
+                        + "cameraEntityMatchesPlayer={} cameraPos={} cameraLook={} orbitAim={} "
+                        + "crosshairPick={} hitResultType={} hitLocation={} hitEntity={} rayToHitEntity={}",
+                stage,
+                player.tickCount,
+                player.getYRot(),
+                player.getXRot(),
+                describeEntity(player.getVehicle()),
+                player.getVehicle().getYRot(),
+                player.getVehicle().getXRot(),
+                minecraft.options.getCameraType().isFirstPerson(),
+                ModList.get().isLoaded("swivel"),
+                orbitActive,
+                cameraReady,
+                cameraReady && camera.getEntity() == player,
+                cameraPosition,
+                cameraLook,
+                describeAim(orbitAim),
+                describeEntity(crosshairEntity),
+                hitResult == null ? "null" : hitResult.getType(),
+                hitResult == null ? "null" : hitResult.getLocation(),
+                describeEntity(hitEntity),
+                describeRayAlignment(hitEntity, cameraPosition, cameraLook)
+        );
+    }
+
+    /** Logs whether Minecraft considered the click handled after startAttack returned. */
+    public static void logAttackInputResult(boolean result) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Entity player = minecraft.player;
+        if (!isMountedOnHorse(player)) {
+            return;
+        }
+        LOGGER.info(
+                "[Mod Compat][Orbit Attack] stage=START_ATTACK_RETURN tick={} handled={} hitResult={} crosshairPick={}",
+                player.tickCount,
+                result,
+                minecraft.hitResult == null ? "null" : minecraft.hitResult.getType(),
+                describeEntity(minecraft.crosshairPickEntity)
+        );
+    }
+
+    /** Logs the target selected by MultiPlayerGameMode and each Player.attack phase. */
+    public static void logAttackTarget(String stage, Entity player, Entity target) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (player == null || player != minecraft.player || !isMountedOnHorse(player)) {
+            return;
+        }
+
+        AimRotation orbitAim = readOrbitAim(player);
+        var camera = minecraft.gameRenderer.getMainCamera();
+        Vec3 cameraPosition = camera.isInitialized() ? camera.getPosition() : player.getEyePosition();
+        Vec3 cameraLook = Vec3.ZERO;
+        if (camera.isInitialized()) {
+            var look = camera.getLookVector();
+            cameraLook = new Vec3(look.x, look.y, look.z);
+        }
+
+        LOGGER.info(
+                "[Mod Compat][Orbit Attack] stage={} tick={} target={} targetDistance={} "
+                        + "playerRot=({}, {}) mountRot=({}, {}) orbitThirdPersonActive={} orbitAim={} "
+                        + "rayToTarget={}",
+                stage,
+                player.tickCount,
+                describeEntity(target),
+                target == null ? "n/a" : String.format(Locale.ROOT, "%.3f", player.distanceTo(target)),
+                player.getYRot(),
+                player.getXRot(),
+                player.getVehicle().getYRot(),
+                player.getVehicle().getXRot(),
+                isOrbitThirdPersonActive(player),
+                describeAim(orbitAim),
+                describeRayAlignment(target, cameraPosition, cameraLook)
+        );
+    }
+
+    /** Logs the exact entity ID in the interaction packet queued for the server. */
+    public static void logInteractPacket(String stage, int targetEntityId) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Entity player = minecraft.player;
+        if (!isMountedOnHorse(player)) {
+            return;
+        }
+
+        Entity packetTarget = minecraft.level == null ? null : minecraft.level.getEntity(targetEntityId);
+        MountedCombatState state = mountedCombatState;
+        MountedActionPacketRotation packetRotation = MOUNTED_ACTION_PACKET_ROTATION.get();
+
+        LOGGER.info(
+                "[Mod Compat][Orbit Attack] stage=INTERACT_PACKET_{} tick={} targetId={} target={} "
+                        + "playerRot=({}, {}) mountRot=({}, {}) orbitThirdPersonActive={} "
+                        + "combatState={} packetRotation={}",
+                stage,
+                player.tickCount,
+                targetEntityId,
+                describeEntity(packetTarget),
+                player.getYRot(),
+                player.getXRot(),
+                player.getVehicle().getYRot(),
+                player.getVehicle().getXRot(),
+                isOrbitThirdPersonActive(player),
+                state == null ? "null" : String.format(
+                        Locale.ROOT, "aim=(%.2f,%.2f),mount=(%.2f,%.2f),expires=%d",
+                        state.aimYaw(), state.aimPitch(),
+                        state.vehicleYaw(), state.vehiclePitch(), state.expiryTick()),
+                packetRotation == null ? "null" : String.format(
+                        Locale.ROOT, "aim=(%.2f,%.2f),mount=(%.2f,%.2f)",
+                        packetRotation.aimYaw(), packetRotation.aimPitch(),
+                        packetRotation.vehicleYaw(), packetRotation.vehiclePitch())
+        );
+    }
+
+    private static String describeEntity(Entity entity) {
+        if (entity == null) {
+            return "null";
+        }
+        return String.format(
+                Locale.ROOT,
+                "%s{id=%d,type=%s,pos=%s,bounds=%s}",
+                entity.getName().getString(),
+                entity.getId(),
+                entity.getType(),
+                entity.position(),
+                entity.getBoundingBox()
+        );
+    }
+
+    private static String describeAim(AimRotation aim) {
+        return aim == null ? "null" : String.format(Locale.ROOT, "(yaw=%.2f,pitch=%.2f)", aim.yaw(), aim.pitch());
+    }
+
+    private static String describeRayAlignment(Entity target, Vec3 origin, Vec3 direction) {
+        if (target == null || direction.lengthSqr() < 1.0E-8) {
+            return "n/a";
+        }
+        Vec3 toCenter = target.getBoundingBox().getCenter().subtract(origin);
+        double length = toCenter.length();
+        if (length < 1.0E-6) {
+            return "0deg";
+        }
+        double dot = Math.max(-1.0, Math.min(1.0, toCenter.normalize().dot(direction.normalize())));
+        double angle = Math.toDegrees(Math.acos(dot));
+        return String.format(Locale.ROOT, "%.2fdeg(dot=%.4f,centerDistance=%.3f)", angle, dot, length);
+    }
+
 
     private static final class SpellTargetScope {
         private final Entity entity;

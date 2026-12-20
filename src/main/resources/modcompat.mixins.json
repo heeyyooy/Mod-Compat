@@ -25,6 +25,8 @@
     "SwivelConnectionMovementMixin",
     "SwivelPlayerAttackMixin",
     "SwivelMountedGameModeAttackMixin",
+    "SwivelOrbitAttackDiagnosticsMixin",
+    "SwivelServerboundInteractPacketAccessor",
     "SwivelMountedUseItemPacketMixin",
     "SwivelMountedAttackRotationMixin",
     "BetterCombatMountedOrbitTargetMixin",
