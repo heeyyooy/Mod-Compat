@@ -5,6 +5,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec2;
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -15,8 +17,10 @@ import java.util.UUID;
  * combat pose. The rider's entity yaw remains the horse heading; aim yaw/pitch are model-only.
  */
 public final class MountedHorseCombatState {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final int DISCRETE_ACTION_GRACE_TICKS = 8;
     private static final Map<StateKey, State> STATES = new HashMap<>();
+    private static int lastClientControlLogTick = Integer.MIN_VALUE;
 
     private record StateKey(UUID playerId, boolean clientSide) {
     }
@@ -96,6 +100,23 @@ public final class MountedHorseCombatState {
         State state = getActiveState(horse, rider);
         if (state == null) {
             return null;
+        }
+        if (rider.level().isClientSide
+                && (lastClientControlLogTick == Integer.MIN_VALUE
+                || rider.tickCount < lastClientControlLogTick
+                || rider.tickCount - lastClientControlLogTick >= 4)) {
+            lastClientControlLogTick = rider.tickCount;
+            LOGGER.info(
+                    "[Mod Compat][Horse Steering] stage=GET_RIDDEN_ROTATION_OVERRIDE tick={} "
+                            + "riderYaw={} liveHorseYaw={} returnedPitchYaw=({}, {}) "
+                            + "savedHorseYaw={} savedHorsePitch={} expiryTick={} "
+                            + "reason=controlledRotation_returns_captured_horse_heading",
+                    rider.tickCount,
+                    rider.getYRot(),
+                    horse.getYRot(),
+                    state.horsePitch(), state.horseYaw(),
+                    state.horseYaw(), state.horsePitch(), state.expiryTick()
+            );
         }
         return new Vec2(state.horsePitch(), state.horseYaw());
     }

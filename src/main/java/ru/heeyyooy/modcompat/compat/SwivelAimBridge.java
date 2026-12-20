@@ -50,6 +50,10 @@ public final class SwivelAimBridge {
     private static final int MOUNTED_ACTION_RELEASE_GRACE_TICKS = 6;
     private static final int MOUNTED_MELEE_RELEASE_GRACE_TICKS = 8;
     private static volatile MountedCombatState mountedCombatState;
+    private static int lastSteeringSnapshotTick = Integer.MIN_VALUE;
+    private static int lastHorseYawWriteLogTick = Integer.MIN_VALUE;
+    private static int lastMovementPacketLogTick = Integer.MIN_VALUE;
+
 
     private record MountedCombatState(
             Entity vehicle,
@@ -205,7 +209,8 @@ public final class SwivelAimBridge {
                 "[Mod Compat][Orbit Attack] stage={} tick={} playerRot=({}, {}) mount={} mountRot=({}, {}) "
                         + "firstPerson={} swivelLoaded={} orbitThirdPersonActive={} cameraReady={} "
                         + "cameraEntityMatchesPlayer={} cameraPos={} cameraLook={} orbitAim={} "
-                        + "crosshairPick={} hitResultType={} hitLocation={} hitEntity={} rayToHitEntity={}",
+                        + "keys={} mountMotion={} combatState={} crosshairPick={} hitResultType={} "
+                        + "hitLocation={} hitEntity={} rayToHitEntity={}",
                 stage,
                 player.tickCount,
                 player.getYRot(),
@@ -221,6 +226,9 @@ public final class SwivelAimBridge {
                 cameraPosition,
                 cameraLook,
                 describeAim(orbitAim),
+                describeControls(minecraft),
+                describeMotion(player.getVehicle()),
+                describeCombatState(player.getVehicle()),
                 describeEntity(crosshairEntity),
                 hitResult == null ? "null" : hitResult.getType(),
                 hitResult == null ? "null" : hitResult.getLocation(),
@@ -263,18 +271,23 @@ public final class SwivelAimBridge {
 
         LOGGER.info(
                 "[Mod Compat][Orbit Attack] stage={} tick={} target={} targetDistance={} "
-                        + "playerRot=({}, {}) mountRot=({}, {}) orbitThirdPersonActive={} orbitAim={} "
-                        + "rayToTarget={}",
+                        + "targetDirectionFromRider={} playerRot=({}, {}) mountRot=({}, {}) "
+                        + "orbitThirdPersonActive={} orbitAim={} keys={} mountMotion={} "
+                        + "combatState={} rayToTarget={}",
                 stage,
                 player.tickCount,
                 describeEntity(target),
                 target == null ? "n/a" : String.format(Locale.ROOT, "%.3f", player.distanceTo(target)),
+                describeDirectionToTarget(player, target),
                 player.getYRot(),
                 player.getXRot(),
                 player.getVehicle().getYRot(),
                 player.getVehicle().getXRot(),
                 isOrbitThirdPersonActive(player),
                 describeAim(orbitAim),
+                describeControls(minecraft),
+                describeMotion(player.getVehicle()),
+                describeCombatState(player.getVehicle()),
                 describeRayAlignment(target, cameraPosition, cameraLook)
         );
     }
@@ -293,8 +306,8 @@ public final class SwivelAimBridge {
 
         LOGGER.info(
                 "[Mod Compat][Orbit Attack] stage=INTERACT_PACKET_{} tick={} targetId={} target={} "
-                        + "playerRot=({}, {}) mountRot=({}, {}) orbitThirdPersonActive={} "
-                        + "combatState={} packetRotation={}",
+                        + "playerRot=({}, {}) mountRot=({}, {}) orbitThirdPersonActive={} keys={} "
+                        + "mountMotion={} combatState={} packetRotation={}",
                 stage,
                 player.tickCount,
                 targetEntityId,
@@ -304,6 +317,8 @@ public final class SwivelAimBridge {
                 player.getVehicle().getYRot(),
                 player.getVehicle().getXRot(),
                 isOrbitThirdPersonActive(player),
+                describeControls(minecraft),
+                describeMotion(player.getVehicle()),
                 state == null ? "null" : String.format(
                         Locale.ROOT, "aim=(%.2f,%.2f),mount=(%.2f,%.2f),expires=%d",
                         state.aimYaw(), state.aimPitch(),
@@ -312,6 +327,140 @@ public final class SwivelAimBridge {
                         Locale.ROOT, "aim=(%.2f,%.2f),mount=(%.2f,%.2f)",
                         packetRotation.aimYaw(), packetRotation.aimPitch(),
                         packetRotation.vehicleYaw(), packetRotation.vehiclePitch())
+        );
+    }
+
+    private static boolean isMountedSteeringInputActive(Minecraft minecraft) {
+        return minecraft.options.keyUp.isDown()
+                || minecraft.options.keyLeft.isDown()
+                || minecraft.options.keyDown.isDown()
+                || minecraft.options.keyRight.isDown();
+    }
+
+    private static String describeControls(Minecraft minecraft) {
+        var options = minecraft.options;
+        return String.format(
+                Locale.ROOT,
+                "W=%s A=%s S=%s D=%s ATTACK=%s USE=%s JUMP=%s SPRINT=%s",
+                options.keyUp.isDown(),
+                options.keyLeft.isDown(),
+                options.keyDown.isDown(),
+                options.keyRight.isDown(),
+                options.keyAttack.isDown(),
+                options.keyUse.isDown(),
+                options.keyJump.isDown(),
+                options.keySprint.isDown()
+        );
+    }
+
+    /** Heading and velocity are logged separately: the horse can face one way while sliding another. */
+    private static String describeMotion(Entity entity) {
+        if (entity == null) {
+            return "null";
+        }
+        Vec3 velocity = entity.getDeltaMovement();
+        double horizontalSpeed = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
+        String velocityYaw = horizontalSpeed < 1.0E-4
+                ? "stationary"
+                : String.format(Locale.ROOT, "%.2f",
+                Math.toDegrees(Math.atan2(-velocity.x, velocity.z)));
+        return String.format(
+                Locale.ROOT,
+                "pos=%s velocity=(%.4f,%.4f,%.4f) horizontalSpeed=%.4f velocityYaw=%s entityYaw=%.2f",
+                entity.position(),
+                velocity.x, velocity.y, velocity.z,
+                horizontalSpeed, velocityYaw, entity.getYRot()
+        );
+    }
+
+    private static String describeCombatState(Entity vehicle) {
+        MountedCombatState state = mountedCombatState;
+        if (state == null) {
+            return "none";
+        }
+        if (vehicle != null && state.vehicle() != vehicle) {
+            return "differentVehicle(savedId=" + state.vehicle().getId() + ")";
+        }
+        return String.format(
+                Locale.ROOT,
+                "savedMountYaw=%.2f savedMountPitch=%.2f aimYaw=%.2f aimPitch=%.2f expiryTick=%d",
+                state.vehicleYaw(), state.vehiclePitch(), state.aimYaw(), state.aimPitch(),
+                state.expiryTick()
+        );
+    }
+
+    private static String describeDirectionToTarget(Entity attacker, Entity target) {
+        if (attacker == null || target == null) {
+            return "n/a";
+        }
+        Vec3 delta = target.getBoundingBox().getCenter().subtract(attacker.getEyePosition());
+        double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
+        float yaw = (float) (Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90.0);
+        float pitch = (float) -Math.toDegrees(Math.atan2(delta.y, horizontal));
+        return String.format(Locale.ROOT, "yaw=%.2f,pitch=%.2f,delta=%s", yaw, pitch, delta);
+    }
+
+    private static String describeRotationCallers() {
+        StackTraceElement[] frames = Thread.currentThread().getStackTrace();
+        StringBuilder callers = new StringBuilder();
+        int appended = 0;
+        for (int i = 2; i < frames.length && appended < 6; i++) {
+            StackTraceElement frame = frames[i];
+            String className = frame.getClassName();
+            if (className.contains("SwivelAimBridge") || className.contains("Thread")) {
+                continue;
+            }
+            if (callers.length() > 0) {
+                callers.append(" <- ");
+            }
+            int packageSeparator = className.lastIndexOf('.');
+            callers.append(packageSeparator >= 0 ? className.substring(packageSeparator + 1) : className)
+                    .append('.').append(frame.getMethodName());
+            appended++;
+        }
+        return callers.toString();
+    }
+
+    private static void logMountedSteeringSnapshot(String stage, Entity rider) {
+        if (rider == null || rider != Minecraft.getInstance().player
+                || !isMountedOnHorse(rider)) {
+            return;
+        }
+        int tick = rider.tickCount;
+        if (lastSteeringSnapshotTick != Integer.MIN_VALUE
+                && tick >= lastSteeringSnapshotTick
+                && tick - lastSteeringSnapshotTick < 4) {
+            return;
+        }
+        lastSteeringSnapshotTick = tick;
+
+        Minecraft minecraft = Minecraft.getInstance();
+        Entity horse = rider.getVehicle();
+        AimRotation aim = readMountedOrbitAim(rider);
+        var camera = minecraft.gameRenderer.getMainCamera();
+        Vec3 cameraLook = Vec3.ZERO;
+        if (camera.isInitialized() && camera.getEntity() == rider) {
+            var look = camera.getLookVector();
+            cameraLook = new Vec3(look.x, look.y, look.z);
+        }
+        LOGGER.info(
+                "[Mod Compat][Horse Steering] stage={} tick={} keys={} steeringKeyDown={} "
+                        + "horse={} horseYaw=({},{}) horseMotion={} riderYaw=({},{}) riderMotion={} "
+                        + "orbitAim={} cameraLook={} combatActive={} combatState={}",
+                stage,
+                tick,
+                describeControls(minecraft),
+                isMountedSteeringInputActive(minecraft),
+                describeEntity(horse),
+                horse.getYRot(), horse.getXRot(),
+                describeMotion(horse),
+                rider.getYRot(), rider.getXRot(),
+                describeMotion(rider),
+                describeAim(aim),
+                cameraLook,
+                mountedCombatState != null && mountedCombatState.vehicle() == horse
+                        && tick <= mountedCombatState.expiryTick(),
+                describeCombatState(horse)
         );
     }
 
@@ -650,8 +799,13 @@ public final class SwivelAimBridge {
             return;
         }
 
-        if (isMountedCombatInputActive(minecraft)) {
+        boolean actionInputActive = isMountedCombatInputActive(minecraft);
+        if (actionInputActive) {
             beginMountedCombatAction(player);
+        }
+        boolean combatStateActive = isMountedCombatActive(player);
+        if (actionInputActive || (combatStateActive && isMountedSteeringInputActive(minecraft))) {
+            logMountedSteeringSnapshot("CLIENT_TICK_PRE_BEFORE_HORSE_CONTROL", player);
         }
     }
 
@@ -719,14 +873,34 @@ public final class SwivelAimBridge {
             }
 
             MountedCombatState state = mountedCombatState;
+            SwivelServerboundMovementPacketAccessor accessor =
+                    (SwivelServerboundMovementPacketAccessor) (Object) packet;
+            float packetYawBefore = accessor.modcompat$getYRot();
+            float packetPitchBefore = accessor.modcompat$getXRot();
             float yaw = state != null && state.vehicle() == player.getVehicle()
                     ? state.vehicleYaw() : player.getVehicle().getYRot();
             float pitch = state != null && state.vehicle() == player.getVehicle()
                     ? state.vehiclePitch() : player.getVehicle().getXRot();
-            SwivelServerboundMovementPacketAccessor accessor =
-                    (SwivelServerboundMovementPacketAccessor) (Object) packet;
             accessor.modcompat$setYRot(yaw);
             accessor.modcompat$setXRot(pitch);
+            if (lastMovementPacketLogTick == Integer.MIN_VALUE
+                    || player.tickCount < lastMovementPacketLogTick
+                    || player.tickCount - lastMovementPacketLogTick >= 4) {
+                lastMovementPacketLogTick = player.tickCount;
+                LOGGER.info(
+                        "[Mod Compat][Horse Steering] stage=MOVEMENT_PACKET_REWRITE tick={} "
+                                + "keys={} packetBefore=({}, {}) packetAfter=({}, {}) "
+                                + "liveHorseRot=({}, {}) savedCombatState={} horseMotion={} "
+                                + "explanation=movement_packet_rotation_replaced_with_saved_mount_heading",
+                        player.tickCount,
+                        describeControls(minecraft),
+                        packetYawBefore, packetPitchBefore,
+                        yaw, pitch,
+                        player.getVehicle().getYRot(), player.getVehicle().getXRot(),
+                        describeCombatState(player.getVehicle()),
+                        describeMotion(player.getVehicle())
+                );
+            }
             return;
         }
 
@@ -816,6 +990,18 @@ public final class SwivelAimBridge {
                 actionPitch
         );
         MOUNTED_ACTION_PACKET_ROTATION.set(packetRotation);
+        LOGGER.info(
+                "[Mod Compat][Horse Steering] stage=ACTION_PACKET_BEGIN tick={} keys={} "
+                        + "temporaryAttackRotation=(yaw={},pitch={}) restoreRotation=(yaw={},pitch={}) "
+                        + "liveHorseRotation=({}, {}) horseMotion={} combatState={}",
+                rider.tickCount,
+                describeControls(minecraft),
+                packetRotation.aimYaw(), packetRotation.aimPitch(),
+                packetRotation.vehicleYaw(), packetRotation.vehiclePitch(),
+                state.vehicle().getYRot(), state.vehicle().getXRot(),
+                describeMotion(state.vehicle()),
+                describeCombatState(state.vehicle())
+        );
         sendMountedActionRotation(packetRotation.aimYaw(), packetRotation.aimPitch());
     }
 
@@ -827,6 +1013,18 @@ public final class SwivelAimBridge {
         }
 
         MOUNTED_ACTION_PACKET_ROTATION.remove();
+        Minecraft minecraft = Minecraft.getInstance();
+        Entity rider = minecraft.player;
+        LOGGER.info(
+                "[Mod Compat][Horse Steering] stage=ACTION_PACKET_RESTORE tick={} keys={} "
+                        + "restoreRotation=(yaw={},pitch={}) liveHorseRotation=({}, {}) "
+                        + "horseMotion={} restoreReason=after_action_packet_queued",
+                rider == null ? -1 : rider.tickCount,
+                describeControls(minecraft),
+                packetRotation.vehicleYaw(), packetRotation.vehiclePitch(),
+                packetRotation.vehicle().getYRot(), packetRotation.vehicle().getXRot(),
+                describeMotion(packetRotation.vehicle())
+        );
         sendMountedActionRotation(
                 packetRotation.vehicleYaw(),
                 packetRotation.vehiclePitch()
@@ -1000,7 +1198,7 @@ public final class SwivelAimBridge {
      * vehicle yaw is also returned from getRiddenRotation, covering vanilla's normal rider steering
      * path. Both hooks are needed because mods can write the mount rotation through either route.
      */
-    public static boolean shouldPreserveMountedVehicleYaw(Entity entity) {
+    public static boolean shouldPreserveMountedVehicleYaw(Entity entity, float requestedYaw) {
         Minecraft minecraft = Minecraft.getInstance();
         Entity rider = minecraft.player;
         if (entity == null || rider == null || rider.getVehicle() != entity
@@ -1009,11 +1207,36 @@ public final class SwivelAimBridge {
             return false;
         }
 
-        if (rider == minecraft.player && isMountedCombatInputActive(minecraft)) {
+        boolean actionInputActive = isMountedCombatInputActive(minecraft);
+        if (actionInputActive) {
             // Snapshot before Swivel's attempted horse rotation is allowed to overwrite it.
             beginMountedCombatAction(rider);
         }
-        return updateMountedCombatState(rider);
+        boolean preserve = updateMountedCombatState(rider);
+        boolean shouldLogYawGate = preserve
+                ? lastHorseYawWriteLogTick != rider.tickCount
+                : lastHorseYawWriteLogTick == Integer.MIN_VALUE
+                || rider.tickCount < lastHorseYawWriteLogTick
+                || rider.tickCount - lastHorseYawWriteLogTick >= 4;
+        if (shouldLogYawGate) {
+            lastHorseYawWriteLogTick = rider.tickCount;
+            LOGGER.info(
+                    "[Mod Compat][Horse Steering] stage=HORSE_SET_Y_ROT_GATE tick={} "
+                            + "decision={} reason={} requestedYaw={} currentHorseYaw={} "
+                            + "keys={} actionInputActive={} savedCombatState={} horseMotion={} caller={}",
+                    rider.tickCount,
+                    preserve ? "CANCELLED" : "ALLOWED",
+                    preserve ? "mounted_combat_state_active_blocks_direct_horse_rotation" : "no_active_mounted_combat_state",
+                    requestedYaw,
+                    entity.getYRot(),
+                    describeControls(minecraft),
+                    actionInputActive,
+                    describeCombatState(entity),
+                    describeMotion(entity),
+                    describeRotationCallers()
+            );
+        }
+        return preserve;
     }
 
     /** Rotation supplied to vanilla while the rider is in independent combat-aim mode. */
