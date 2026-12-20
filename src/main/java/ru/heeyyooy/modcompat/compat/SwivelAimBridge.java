@@ -819,14 +819,57 @@ public final class SwivelAimBridge {
         }
 
         boolean actionInputActive = isMountedCombatInputActive(minecraft);
+        boolean combatStateActive = isMountedCombatActive(player);
+        boolean steeringInputActive = isMountedSteeringInputActive(minecraft);
+
+        // Capture the current independent heading before the attack state sends its server
+        // snapshot. On the first combat tick, initialize from the horse rather than aim.
+        updateMountedSteeringRotation(player, actionInputActive || combatStateActive);
         if (actionInputActive) {
             beginMountedCombatAction(player);
+            combatStateActive = isMountedCombatActive(player);
+        } else if (combatStateActive && steeringInputActive) {
+            refreshMountedCombatHeading(player);
         }
-        boolean combatStateActive = isMountedCombatActive(player);
-        updateMountedSteeringRotation(player, combatStateActive);
-        if (actionInputActive || (combatStateActive && isMountedSteeringInputActive(minecraft))) {
+
+        if (actionInputActive || (combatStateActive && steeringInputActive)) {
             logMountedSteeringSnapshot("CLIENT_TICK_PRE_BEFORE_HORSE_CONTROL", player);
         }
+    }
+
+    /**
+     * Refreshes the server's independent horse heading while steering continues during the
+     * short post-attack grace window. This does not extend the local attack window.
+     */
+    private static void refreshMountedCombatHeading(Entity rider) {
+        if (!(rider instanceof Player player) || !isMountedOnHorse(rider)) {
+            return;
+        }
+
+        MountedCombatState current = mountedCombatState;
+        if (current == null || current.vehicle() != rider.getVehicle()
+                || rider.tickCount > current.expiryTick()) {
+            return;
+        }
+
+        AimRotation aim = readMountedOrbitAim(rider);
+        if (aim == null) {
+            return;
+        }
+
+        float steeringYaw = getMountedSteeringYaw(rider);
+        float steeringPitch = getMountedSteeringPitch(rider);
+        MountedHorseCombatState.begin(
+                player,
+                MOUNTED_ACTION_RELEASE_GRACE_TICKS,
+                aim.yaw(),
+                aim.pitch(),
+                steeringYaw,
+                steeringPitch
+        );
+        MountedCombatStatePayload.sendIfSupported(
+                aim.yaw(), aim.pitch(), steeringYaw, steeringPitch
+        );
     }
 
     /**
@@ -1014,6 +1057,7 @@ public final class SwivelAimBridge {
         if (isMountedOnHorse(player)) {
             boolean actionInputActive = isMountedCombatInputActive(minecraft);
             if (actionInputActive) {
+                updateMountedSteeringRotation(player, true);
                 AimRotation aim = readMountedOrbitAim(player);
                 if (aim != null) {
                     extendMountedCombatState(player, MOUNTED_ACTION_RELEASE_GRACE_TICKS, aim);
@@ -1023,6 +1067,9 @@ public final class SwivelAimBridge {
             boolean combatStateActive = actionInputActive || updateMountedCombatState(player);
             if (combatStateActive) {
                 updateMountedSteeringRotation(player, true);
+                if (!actionInputActive && isMountedSteeringInputActive(minecraft)) {
+                    refreshMountedCombatHeading(player);
+                }
                 restoreMountedSteeringPose(
                         player,
                         actionInputActive ? "LOCAL_PLAYER_TICK_DURING_ATTACK" : "LOCAL_PLAYER_TICK_RELEASE_GRACE",
@@ -1073,18 +1120,22 @@ public final class SwivelAimBridge {
         }
 
         if (isMountedOnHorse(player)) {
-            if (isMountedCombatInputActive(minecraft)) {
+            boolean actionInputActive = isMountedCombatInputActive(minecraft);
+            boolean combatStateActive = isMountedCombatActive(player);
+            updateMountedSteeringRotation(player, actionInputActive || combatStateActive);
+            if (actionInputActive) {
                 beginMountedCombatAction(player);
-            } else {
-                updateMountedCombatState(player);
             }
             if (!isMountedCombatActive(player)) {
                 return;
             }
 
+            if (!actionInputActive && isMountedSteeringInputActive(minecraft)) {
+                refreshMountedCombatHeading(player);
+            }
+
             // Do not send Swivel's temporary attack aim as the rider's persistent mount
-            // heading. Send the actual live horse rotation instead; it may change normally
-            // between hits as the player steers.
+            // heading. Send the separately captured steering rotation with each movement packet.
             SwivelServerboundMovementPacketAccessor accessor =
                     (SwivelServerboundMovementPacketAccessor) (Object) packet;
             float packetYawBefore = accessor.modcompat$getYRot();
@@ -1178,8 +1229,10 @@ public final class SwivelAimBridge {
                 || MOUNTED_ACTION_PACKET_ROTATION.get() != null) {
             return;
         }
+        boolean actionInputActive = isMountedCombatInputActive(minecraft);
         boolean combatStateActive = isMountedCombatActive(rider);
-        if (isMountedCombatInputActive(minecraft) || !combatStateActive) {
+        updateMountedSteeringRotation(rider, actionInputActive || combatStateActive);
+        if (actionInputActive || !combatStateActive) {
             beginMountedCombatAction(rider);
         }
         if (!isMountedCombatActive(rider)) {
@@ -1298,7 +1351,10 @@ public final class SwivelAimBridge {
         float aimYaw = aim.yaw();
         float aimPitch = aim.pitch();
         Entity vehicle = rider.getVehicle();
-        // Combat aim is stored separately; it must never lock the horse's steering rotation.
+        // The steering pose is independent from the current Orbit aim. Send both to the
+        // logical server so its horse tick never interprets the temporary attack yaw as input.
+        float steeringYaw = getMountedSteeringYaw(rider);
+        float steeringPitch = getMountedSteeringPitch(rider);
         MountedCombatState current = mountedCombatState;
         boolean sameActiveVehicle = current != null
                 && current.vehicle() == vehicle
@@ -1308,7 +1364,9 @@ public final class SwivelAimBridge {
 
         mountedHorseHeadingLocked = false;
         if (rider instanceof Player player) {
-            MountedHorseCombatState.begin(player, graceTicks, aimYaw, aimPitch);
+            MountedHorseCombatState.begin(
+                    player, graceTicks, aimYaw, aimPitch, steeringYaw, steeringPitch
+            );
         }
 
         if (!sameActiveVehicle) {
@@ -1320,22 +1378,22 @@ public final class SwivelAimBridge {
                     aimPitch,
                     rider.tickCount + graceTicks
             );
-            MountedCombatStatePayload.sendIfSupported();
-            return;
+        } else {
+            mountedCombatState = new MountedCombatState(
+                    vehicle,
+                    horseYaw,
+                    horsePitch,
+                    aimYaw,
+                    aimPitch,
+                    Math.max(current.expiryTick(), rider.tickCount + graceTicks)
+            );
         }
 
-        mountedCombatState = new MountedCombatState(
-                vehicle,
-                horseYaw,
-                horsePitch,
-                aimYaw,
-                aimPitch,
-                Math.max(current.expiryTick(), rider.tickCount + graceTicks)
+        // Include the separate steering heading in the payload. The server-side
+        // getRiddenRotation hook consumes this value while the rider is aimed at a target.
+        MountedCombatStatePayload.sendIfSupported(
+                aimYaw, aimPitch, steeringYaw, steeringPitch
         );
-
-        // The server must also hold the mount heading: it may tick between the aim and
-        // restore rotation packets sent around the actual attack/use action.
-        MountedCombatStatePayload.sendIfSupported();
     }
 
     /**
@@ -1391,6 +1449,9 @@ public final class SwivelAimBridge {
             mountedCombatState = null;
             mountedHorseHeadingLocked = false;
             restoreMountedRiderPose(rider, current);
+            if (rider instanceof Player player) {
+                MountedHorseCombatState.clear(player);
+            }
             return false;
         }
 
