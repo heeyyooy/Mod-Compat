@@ -582,6 +582,7 @@ public final class SwivelAimBridge {
                     aimPitch,
                     rider.tickCount + graceTicks
             );
+            MountedCombatStatePayload.sendIfSupported();
             return;
         }
 
