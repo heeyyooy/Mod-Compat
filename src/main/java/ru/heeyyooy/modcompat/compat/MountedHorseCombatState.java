@@ -29,6 +29,7 @@ public final class MountedHorseCombatState {
             UUID horseId,
             float horseYaw,
             float horsePitch,
+            boolean headingLocked,
             float aimYaw,
             float aimPitch,
             int expiryTick
@@ -73,6 +74,7 @@ public final class MountedHorseCombatState {
                         horse.getUUID(),
                         horse.getYRot(),
                         horse.getXRot(),
+                        true,
                         aimYaw,
                         aimPitch,
                         expiry
@@ -83,8 +85,9 @@ public final class MountedHorseCombatState {
             // Do not replace the horse heading with the temporary rider aim.
             STATES.put(key, new State(
                     current.horseId(),
-                    current.horseYaw(),
-                    current.horsePitch(),
+                    current.headingLocked() ? current.horseYaw() : horse.getYRot(),
+                    current.headingLocked() ? current.horsePitch() : horse.getXRot(),
+                    true,
                     aimYaw,
                     aimPitch,
                     Math.max(current.expiryTick(), expiry)
@@ -98,7 +101,7 @@ public final class MountedHorseCombatState {
      */
     public static Vec2 controlledRotation(AbstractHorse horse, Player rider) {
         State state = getActiveState(horse, rider);
-        if (state == null) {
+        if (state == null || !state.headingLocked()) {
             return null;
         }
         if (rider.level().isClientSide
@@ -119,6 +122,35 @@ public final class MountedHorseCombatState {
             );
         }
         return new Vec2(state.horsePitch(), state.horseYaw());
+    }
+
+    /**
+     * Releases only the horse-heading override while preserving the aim/animation grace state.
+     * The saved heading is refreshed from the live horse so the next action starts from reality.
+     */
+    public static void releaseHeadingLock(Player rider) {
+        if (rider == null || !(rider.getVehicle() instanceof AbstractHorse horse)) {
+            return;
+        }
+
+        StateKey key = key(rider);
+        synchronized (STATES) {
+            State current = STATES.get(key);
+            if (current == null || !current.horseId().equals(horse.getUUID())
+                    || rider.tickCount > current.expiryTick()) {
+                return;
+            }
+
+            STATES.put(key, new State(
+                    current.horseId(),
+                    horse.getYRot(),
+                    horse.getXRot(),
+                    false,
+                    current.aimYaw(),
+                    current.aimPitch(),
+                    current.expiryTick()
+            ));
+        }
     }
 
     /** Returns temporary (pitch, yaw) for the rider model, or null outside combat. */

@@ -37,6 +37,7 @@ public record MountedCombatStatePayload() implements CustomPacketPayload {
                     Player rider = context.player();
                     MountedHorseCombatState.begin(rider, 8);
                 });
+        MountedCombatReleasePayload.register(event);
     }
 
     /** Sends at most once per client tick, and only if the remote server registered this channel. */
