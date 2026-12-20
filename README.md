@@ -36,7 +36,7 @@ Spell Engine refreshes its current target while timed, charged and channeled ski
 
 ### Swivel mounted horse attacks
 
-When a mounted combat action starts, Mod Compat saves the horse's current yaw/pitch and separates the rider's aim from the vehicle's heading. It blocks the horse from taking the temporary Orbit Camera yaw and cancels vanilla's `onPassengerTurned` orientation sync for the local rider only while the action is active. Melee swings, bow/crossbow/trident use, Spell Engine casts and active RPG Series skill attacks share the same action state; a short release window preserves the pose through the end of the animation. When that window expires, the rider is returned to the horse's heading and vanilla mounted behavior resumes. Better Combat's mounted hitbox uses Orbit Camera direction. Horseman is optional.
+When a mounted combat action starts, Mod Compat saves the horse's current yaw/pitch and separates the rider's aim from the vehicle's heading. It blocks the horse from taking the temporary Orbit Camera yaw and restores the rider's own body/head yaw immediately after `AbstractHorse.positionRider` copies the horse's body yaw onto the passenger. Melee swings, bow/crossbow/trident use, Spell Engine casts and active RPG Series skill attacks share the same action state; a short release window preserves the pose through the end of the animation. When that window expires, the rider is returned to the horse's heading and vanilla mounted behavior resumes. Better Combat's mounted hitbox uses Orbit Camera direction. Horseman is optional.
 
 
 ### Spell Engine / EMF player-animation coordination
@@ -148,7 +148,7 @@ Spell Engine обновляет цель во время выполнения н
 
 ### Swivel: боковая атака верхом
 
-При начале боевого действия верхом на `AbstractHorse` Mod Compat сохраняет текущие yaw/pitch лошади и отделяет направление прицела всадника от курса транспорта. Временный поворот Orbit Camera не передаётся лошади, а vanilla-синхронизация ориентации пассажира через `onPassengerTurned` отключается только для локального всадника на время действия. Обычные удары, использование лука/арбалета/трезубца, заклинания Spell Engine и активные навыки RPG Series используют одно состояние; короткое окно после отпускания кнопки сохраняет независимую позу до конца анимации. После завершения окна игрок возвращается к направлению лошади, и стандартное поведение верховой езды восстанавливается. Хитбокс Better Combat использует направление Orbit Camera. Horseman необязателен.
+При начале боевого действия верхом на `AbstractHorse` Mod Compat сохраняет текущие yaw/pitch лошади и отделяет направление прицела всадника от курса транспорта. Временный поворот Orbit Camera не передаётся лошади; после того как `AbstractHorse.positionRider` копирует body yaw лошади в пассажира, Mod Compat возвращает всаднику собственные body/head yaw. Обычные удары, использование лука/арбалета/трезубца, заклинания Spell Engine и активные навыки RPG Series используют одно состояние; короткое окно после отпускания кнопки сохраняет независимую позу до конца анимации. После завершения окна игрок возвращается к направлению лошади, и стандартное поведение верховой езды восстанавливается. Хитбокс Better Combat использует направление Orbit Camera. Horseman необязателен.
 
 
 ### Обходной путь для Veil / Spatial GUI
