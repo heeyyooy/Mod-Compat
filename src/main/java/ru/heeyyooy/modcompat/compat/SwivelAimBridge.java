@@ -322,22 +322,11 @@ public final class SwivelAimBridge {
      */
     private static boolean isMountedCombatInputActive(Minecraft minecraft) {
         Entity player = minecraft.player;
-        if (player == null || minecraft.screen != null || !isMountedOnHorse(player)
-                || !ModList.get().isLoaded("swivel")) {
-            return false;
-        }
-
-        boolean meleeTargetHeld = minecraft.options.keyAttack.isDown()
-                && minecraft.hitResult instanceof EntityHitResult;
-        boolean aimedWeaponInUse = isAimedWeaponInUse(player);
-        boolean spellEngineLoaded = ModList.get().isLoaded("spell_engine");
-        boolean spellKeyHeld = spellEngineLoaded && isSpellHotbarKeyHeld(minecraft);
-        boolean skillAttackActive = spellEngineLoaded && hasActiveSkillAttack(player);
-        boolean spellTargeting = SPELL_TARGET_SCOPE.get() != null
-                && SPELL_TARGET_SCOPE.get().entity == player;
-
-        return meleeTargetHeld || aimedWeaponInUse || spellKeyHeld
-                || skillAttackActive || spellTargeting;
+        return player != null
+                && minecraft.screen == null
+                && isMountedOnHorse(player)
+                && ModList.get().isLoaded("swivel")
+                && isAimLockActive(minecraft);
     }
 
     private static boolean isAimedWeaponInUse(Entity entity) {
@@ -478,9 +467,17 @@ public final class SwivelAimBridge {
             return false;
         }
 
-        return isMountedCombatInputActive(minecraft)
-                || (minecraft.options.keyAttack.isDown()
-                && minecraft.hitResult instanceof EntityHitResult);
+        boolean meleeTargetHeld = minecraft.options.keyAttack.isDown()
+                && minecraft.hitResult instanceof EntityHitResult;
+        boolean aimedWeaponInUse = isAimedWeaponInUse(player);
+        boolean spellEngineLoaded = ModList.get().isLoaded("spell_engine");
+        boolean spellKeyHeld = spellEngineLoaded && isSpellHotbarKeyHeld(minecraft);
+        boolean skillAttackActive = spellEngineLoaded && hasActiveSkillAttack(player);
+        boolean spellTargeting = SPELL_TARGET_SCOPE.get() != null
+                && SPELL_TARGET_SCOPE.get().entity == player;
+
+        return meleeTargetHeld || aimedWeaponInUse || spellKeyHeld
+                || skillAttackActive || spellTargeting;
     }
 
     private static boolean hasActiveSkillAttack(Entity player) {
