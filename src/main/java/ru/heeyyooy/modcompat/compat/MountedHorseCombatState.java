@@ -1,11 +1,11 @@
 package ru.heeyyooy.modcompat.compat;
 
+import com.mojang.logging.LogUtils;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec2;
-import com.mojang.logging.LogUtils;
 import org.slf4j.Logger;
 
 import java.util.HashMap;
@@ -13,14 +13,15 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Client-side separation between the horse's steering rotation and the rider's temporary
- * combat pose. The rider's entity yaw remains the horse heading; aim yaw/pitch are model-only.
+ * Keeps the horse's steering heading separate from the rider's temporary Orbit attack pose.
+ * The client refreshes the steering angles while WASD is held; both logical sides consume those
+ * angles in AbstractHorse.getRiddenRotation instead of reading the temporary rider aim.
  */
 public final class MountedHorseCombatState {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int DISCRETE_ACTION_GRACE_TICKS = 8;
     private static final Map<StateKey, State> STATES = new HashMap<>();
-    private static int lastClientControlLogTick = Integer.MIN_VALUE;
+    private static int lastControlLogTick = Integer.MIN_VALUE;
 
     private record StateKey(UUID playerId, boolean clientSide) {
     }
@@ -39,86 +40,97 @@ public final class MountedHorseCombatState {
     private MountedHorseCombatState() {
     }
 
-    /** Starts or extends an action, preserving the original mount heading. */
+    /** Starts or extends an action, using the current rider pose and live horse heading. */
     public static void begin(Player rider, int graceTicks) {
-        if (rider == null) {
+        if (rider == null || !(rider.getVehicle() instanceof AbstractHorse horse)) {
             return;
         }
-
-        State current = getState(rider);
-        boolean sameActiveHorse = current != null
-                && rider.getVehicle() instanceof AbstractHorse horse
-                && current.horseId().equals(horse.getUUID())
-                && rider.tickCount <= current.expiryTick();
-        float aimYaw = sameActiveHorse ? current.aimYaw() : rider.getYRot();
-        float aimPitch = sameActiveHorse ? current.aimPitch() : rider.getXRot();
-        begin(rider, graceTicks, aimYaw, aimPitch);
+        begin(
+                rider,
+                graceTicks,
+                rider.getYRot(),
+                rider.getXRot(),
+                horse.getYRot(),
+                horse.getXRot()
+        );
     }
 
-    /** Starts or refreshes the independent body/head pose using the current camera aim. */
+    /** Starts or refreshes the independent pose using the current Orbit aim and live horse heading. */
     public static void begin(Player rider, int graceTicks, float aimYaw, float aimPitch) {
+        if (rider == null || !(rider.getVehicle() instanceof AbstractHorse horse)) {
+            return;
+        }
+        begin(
+                rider,
+                graceTicks,
+                aimYaw,
+                aimPitch,
+                horse.getYRot(),
+                horse.getXRot()
+        );
+    }
+
+    /**
+     * Updates the active horse heading from the client's separately captured steering rotation.
+     * This is intentionally sent as data: the server cannot infer WASD steering from the
+     * temporary attack rotation packet.
+     */
+    public static void begin(
+            Player rider,
+            int graceTicks,
+            float aimYaw,
+            float aimPitch,
+            float steeringYaw,
+            float steeringPitch
+    ) {
         if (rider == null || graceTicks <= 0
                 || !(rider.getVehicle() instanceof AbstractHorse horse)
-                || !Float.isFinite(aimYaw) || !Float.isFinite(aimPitch)) {
+                || !Float.isFinite(aimYaw) || !Float.isFinite(aimPitch)
+                || !Float.isFinite(steeringYaw) || !Float.isFinite(steeringPitch)) {
             return;
         }
 
         StateKey key = key(rider);
         int expiry = rider.tickCount + Math.max(graceTicks, DISCRETE_ACTION_GRACE_TICKS);
         synchronized (STATES) {
-            State current = STATES.get(key);
-            if (current == null
-                    || !current.horseId().equals(horse.getUUID())
-                    || rider.tickCount > current.expiryTick()) {
-                STATES.put(key, new State(
-                        horse.getUUID(),
-                        horse.getYRot(),
-                        horse.getXRot(),
-                        false,
-                        aimYaw,
-                        aimPitch,
-                        expiry
-                ));
-                return;
-            }
-
-            // Do not replace the horse heading with the temporary rider aim.
             STATES.put(key, new State(
-                    current.horseId(),
-                    current.headingLocked() ? current.horseYaw() : horse.getYRot(),
-                    current.headingLocked() ? current.horsePitch() : horse.getXRot(),
-                    false,
+                    horse.getUUID(),
+                    steeringYaw,
+                    steeringPitch,
+                    true,
                     aimYaw,
                     aimPitch,
-                    Math.max(current.expiryTick(), expiry)
+                    expiry
             ));
         }
     }
 
     /**
-     * Rotation returned to AbstractHorse.tickControlled. It is the saved horse rotation,
-     * never the rider's current combat aim.
+     * Rotation returned to AbstractHorse.tickControlled. The server and client use the
+     * separately supplied steering angles, never the rider's temporary combat aim.
      */
     public static Vec2 controlledRotation(AbstractHorse horse, Player rider) {
         State state = getActiveState(horse, rider);
         if (state == null || !state.headingLocked()) {
             return null;
         }
-        if (rider.level().isClientSide
-                && (lastClientControlLogTick == Integer.MIN_VALUE
-                || rider.tickCount < lastClientControlLogTick
-                || rider.tickCount - lastClientControlLogTick >= 4)) {
-            lastClientControlLogTick = rider.tickCount;
+        if (lastControlLogTick == Integer.MIN_VALUE
+                || rider.tickCount < lastControlLogTick
+                || rider.tickCount - lastControlLogTick >= 4) {
+            lastControlLogTick = rider.tickCount;
             LOGGER.info(
-                    "[Mod Compat][Horse Steering] stage=GET_RIDDEN_ROTATION_OVERRIDE tick={} "
+                    "[Mod Compat][Horse Steering] stage=GET_RIDDEN_ROTATION_OVERRIDE side={} tick={} "
                             + "riderYaw={} liveHorseYaw={} returnedPitchYaw=({}, {}) "
-                            + "savedHorseYaw={} savedHorsePitch={} expiryTick={} "
-                            + "reason=controlledRotation_returns_captured_horse_heading",
+                            + "savedHorseYaw={} savedHorsePitch={} aimYaw={} aimPitch={} expiryTick={} "
+                            + "reason=use_separate_client_steering_rotation",
+                    rider.level().isClientSide ? "client" : "server",
                     rider.tickCount,
                     rider.getYRot(),
                     horse.getYRot(),
                     state.horsePitch(), state.horseYaw(),
-                    state.horseYaw(), state.horsePitch(), state.expiryTick()
+                    state.horseYaw(), state.horsePitch(),
+                    state.aimYaw(), state.aimPitch(),
+                    state.expiryTick()
             );
         }
         return new Vec2(state.horsePitch(), state.horseYaw());
@@ -201,12 +213,6 @@ public final class MountedHorseCombatState {
         }
         synchronized (STATES) {
             STATES.remove(key(rider));
-        }
-    }
-
-    private static State getState(Player rider) {
-        synchronized (STATES) {
-            return STATES.get(key(rider));
         }
     }
 
