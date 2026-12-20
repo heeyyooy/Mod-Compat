@@ -185,7 +185,9 @@ public final class SwivelAimBridge {
         endSwivelAim();
         rememberParticleAim(caster, scope.yaw, scope.pitch);
         applyRotation(caster, scope.yaw, scope.pitch);
-        sendRotationPacket(minecraft, caster, scope.yaw, scope.pitch);
+        if (!isMountedOnHorse(caster)) {
+            sendRotationPacket(minecraft, caster, scope.yaw, scope.pitch);
+        }
     }
 
     /** Aligns the player's server-visible facing with the current Orbit Camera direction. */
@@ -209,7 +211,49 @@ public final class SwivelAimBridge {
         sendRotationPacket(minecraft, cameraEntity, aim.yaw(), aim.pitch());
     }
 
-    /** Keeps the local player model facing Swivel's crosshair while an aimed action is held. */
+    /** Aligns the rider for a melee/skill action without sending combat yaw to the mount. */
+    public static void alignPlayerToMountedCombatAim(Entity cameraEntity) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (cameraEntity == null || cameraEntity != minecraft.player
+                || !ModList.get().isLoaded("swivel")) {
+            return;
+        }
+
+        boolean mounted = isMountedOnHorse(cameraEntity);
+        if (mounted) {
+            beginMountedCombatAction(cameraEntity);
+        }
+
+        AimRotation aim = readOrbitAim(cameraEntity);
+        if (aim == null) {
+            return;
+        }
+
+        applyRotation(cameraEntity, aim.yaw(), aim.pitch());
+        if (!mounted) {
+            sendRotationPacket(minecraft, cameraEntity, aim.yaw(), aim.pitch());
+        }
+    }
+
+    /**
+     * Captures the mount heading before Swivel applies its camera-facing vehicle rotation.
+     * This runs at client-tick PRE, before the controlled horse is ticked.
+     */
+    public static void captureMountedCombatInput() {
+        Minecraft minecraft = Minecraft.getInstance();
+        Entity player = minecraft.player;
+        if (player == null || minecraft.screen != null
+                || !ModList.get().isLoaded("swivel")
+                || !isMountedOnHorse(player)) {
+            return;
+        }
+
+        if (isAimLockActive(minecraft)) {
+            beginMountedCombatAction(player);
+        }
+    }
+
+    /** Keeps the local rider model facing Swivel's crosshair without sending that yaw as movement. */
     public static void tickAimLock(Entity player) {
         Minecraft minecraft = Minecraft.getInstance();
         if (player == null || player != minecraft.player
@@ -219,9 +263,6 @@ public final class SwivelAimBridge {
         }
 
         boolean mountedCombat = updateMountedCombatState(player);
-        if (mountedCombat && isMountedCombatInputActive(minecraft)) {
-            MountedCombatStatePayload.sendIfSupported();
-        }
         if (!mountedCombat && !isAimLockActive(minecraft)) {
             return;
         }
@@ -232,10 +273,18 @@ public final class SwivelAimBridge {
         }
 
         applyRotation(player, aim.yaw(), aim.pitch());
-        sendRotationPacket(minecraft, player, aim.yaw(), aim.pitch());
+
+        // On a horse, this is a purely local combat pose. Sending it as a player movement
+        // rotation makes vanilla/Swivel steer the horse toward the crosshair again.
+        if (!isMountedOnHorse(player)) {
+            sendRotationPacket(minecraft, player, aim.yaw(), aim.pitch());
+        }
     }
 
-    /** Rewrites movement packets while a spell or entity-attack aim lock is active. */
+    /**
+     * Keeps Orbit Camera aim out of horse movement packets. The rider's local pose may face
+     * the crosshair, but the server must continue receiving the mount's actual heading.
+     */
     public static void alignMovementPacket(ServerboundMovePlayerPacket packet) {
         Minecraft minecraft = Minecraft.getInstance();
         if (packet == null || minecraft.screen != null || !packet.hasRotation()) {
@@ -243,7 +292,27 @@ public final class SwivelAimBridge {
         }
 
         Entity player = minecraft.player;
-        if (!isAimLockActive(minecraft) && !isMountedCombatActive(player)) {
+        if (player == null) {
+            return;
+        }
+
+        if (isMountedOnHorse(player)) {
+            if (isAimLockActive(minecraft)) {
+                beginMountedCombatAction(player);
+            }
+            if (!isMountedCombatActive(player)) {
+                return;
+            }
+
+            Entity vehicle = player.getVehicle();
+            SwivelServerboundMovementPacketAccessor accessor =
+                    (SwivelServerboundMovementPacketAccessor) (Object) packet;
+            accessor.modcompat$setYRot(vehicle.getYRot());
+            accessor.modcompat$setXRot(vehicle.getXRot());
+            return;
+        }
+
+        if (!isAimLockActive(minecraft)) {
             return;
         }
 
@@ -269,7 +338,6 @@ public final class SwivelAimBridge {
      */
     public static void beginMountedCombatAction(Entity rider) {
         extendMountedCombatState(rider, MOUNTED_MELEE_RELEASE_GRACE_TICKS);
-        MountedCombatStatePayload.sendIfSupported();
     }
 
     /** True while an attack, aimed weapon use, spell cast or its release animation owns the rider. */
@@ -418,6 +486,10 @@ public final class SwivelAimBridge {
             return false;
         }
 
+        if (rider == minecraft.player && isAimLockActive(minecraft)) {
+            // Snapshot before Swivel's attempted horse rotation is allowed to overwrite it.
+            beginMountedCombatAction(rider);
+        }
         return updateMountedCombatState(rider);
     }
 
@@ -622,7 +694,9 @@ public final class SwivelAimBridge {
 
         if (xAxis) {
             applyRotation(entity, aim.yaw(), aim.pitch());
-            sendRotationPacket(minecraft, entity, aim.yaw(), aim.pitch());
+            if (!isMountedOnHorse(entity)) {
+                sendRotationPacket(minecraft, entity, aim.yaw(), aim.pitch());
+            }
         }
 
         double component = xAxis
