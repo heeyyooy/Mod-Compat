@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
 
-/** Starts independent mounted combat aim before vanilla or Better Combat processes the swing. */
+/** Starts the mounted independent-aim state and aligns the actual attack rotation before the hit. */
 @Mixin(value = Player.class, priority = 2000)
 public abstract class SwivelPlayerAttackMixin {
     @Inject(
