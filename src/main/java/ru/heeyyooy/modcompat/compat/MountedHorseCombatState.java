@@ -4,36 +4,53 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.phys.Vec2;
 
-import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Shared client/server state for preserving a horse's heading while its rider performs
- * an aimed combat action. This class deliberately has no client-only dependencies.
+ * Client-side separation between the horse's steering rotation and the rider's temporary
+ * combat pose. The rider's entity yaw remains the horse heading; aim yaw/pitch are model-only.
  */
 public final class MountedHorseCombatState {
-    private static final int INPUT_RELEASE_GRACE_TICKS = 6;
     private static final int DISCRETE_ACTION_GRACE_TICKS = 8;
     private static final Map<StateKey, State> STATES = new HashMap<>();
 
     private record StateKey(UUID playerId, boolean clientSide) {
     }
 
-    private record State(UUID horseId, float horseYaw, float horsePitch, int expiryTick) {
+    private record State(
+            UUID horseId,
+            float horseYaw,
+            float horsePitch,
+            float aimYaw,
+            float aimPitch,
+            int expiryTick
+    ) {
     }
 
     private MountedHorseCombatState() {
     }
 
-    /** Starts or extends an action without replacing the original horse heading. */
+    /** Starts or extends an action, preserving the original mount heading. */
     public static void begin(Player rider, int graceTicks) {
+        if (rider == null) {
+            return;
+        }
+
+        State current = getState(rider);
+        float aimYaw = current != null ? current.aimYaw() : rider.getYRot();
+        float aimPitch = current != null ? current.aimPitch() : rider.getXRot();
+        begin(rider, graceTicks, aimYaw, aimPitch);
+    }
+
+    /** Starts or refreshes the independent body/head pose using the current camera aim. */
+    public static void begin(Player rider, int graceTicks, float aimYaw, float aimPitch) {
         if (rider == null || graceTicks <= 0
-                || !(rider.getVehicle() instanceof AbstractHorse horse)) {
+                || !(rider.getVehicle() instanceof AbstractHorse horse)
+                || !Float.isFinite(aimYaw) || !Float.isFinite(aimPitch)) {
             return;
         }
 
@@ -48,60 +65,58 @@ public final class MountedHorseCombatState {
                         horse.getUUID(),
                         horse.getYRot(),
                         horse.getXRot(),
+                        aimYaw,
+                        aimPitch,
                         expiry
                 ));
                 return;
             }
 
+            // Do not replace the horse heading with the temporary rider aim.
             STATES.put(key, new State(
                     current.horseId(),
                     current.horseYaw(),
                     current.horsePitch(),
+                    aimYaw,
+                    aimPitch,
                     Math.max(current.expiryTick(), expiry)
             ));
         }
     }
 
     /**
-     * Returns the saved (pitch, yaw) rotation for AbstractHorse.tickControlled,
-     * or null when no mounted combat action is active.
+     * Rotation returned to AbstractHorse.tickControlled. It is the saved horse rotation,
+     * never the rider's current combat aim.
      */
     public static Vec2 controlledRotation(AbstractHorse horse, Player rider) {
-        if (horse == null || rider == null || rider.getVehicle() != horse) {
+        State state = getActiveState(horse, rider);
+        if (state == null) {
             return null;
         }
-
-        if (hasAimedActionInput(rider)) {
-            begin(rider, INPUT_RELEASE_GRACE_TICKS);
-        }
-
-        StateKey key = key(rider);
-        State state;
-        synchronized (STATES) {
-            state = STATES.get(key);
-            if (state == null || !state.horseId().equals(horse.getUUID())) {
-                if (state != null) {
-                    STATES.remove(key);
-                }
-                return null;
-            }
-
-            if (rider.tickCount > state.expiryTick()) {
-                STATES.remove(key);
-                restoreRiderFacing(rider, horse);
-                return new Vec2(horse.getXRot(), horse.getYRot());
-            }
-        }
-
         return new Vec2(state.horsePitch(), state.horseYaw());
     }
 
-    /** True while the passenger pose should remain independent of the horse's body yaw. */
+    /** Returns temporary (pitch, yaw) for the rider model, or null outside combat. */
+    public static Vec2 aimRotation(AbstractHorse horse, Player rider) {
+        State state = getActiveState(horse, rider);
+        if (state == null) {
+            return null;
+        }
+        return new Vec2(state.aimPitch(), state.aimYaw());
+    }
+
+    /** True while AbstractHorse.positionRider should preserve the rider's independent pose. */
     public static boolean isActive(Entity vehicle, Entity passenger) {
         if (!(vehicle instanceof AbstractHorse horse)
-                || !(passenger instanceof Player rider)
-                || rider.getVehicle() != horse) {
+                || !(passenger instanceof Player rider)) {
             return false;
+        }
+        return getActiveState(horse, rider) != null;
+    }
+
+    private static State getActiveState(AbstractHorse horse, Player rider) {
+        if (horse == null || rider == null || rider.getVehicle() != horse) {
+            return null;
         }
 
         StateKey key = key(rider);
@@ -111,35 +126,21 @@ public final class MountedHorseCombatState {
                 if (state != null) {
                     STATES.remove(key);
                 }
-                return false;
+                return null;
             }
 
             if (rider.tickCount > state.expiryTick()) {
                 STATES.remove(key);
-                restoreRiderFacing(rider, horse);
-                return false;
+                restoreRiderPose(rider, horse, state);
+                return null;
             }
-            return true;
+            return state;
         }
     }
 
-    private static boolean hasAimedActionInput(Player rider) {
-        if (rider.isUsingItem()) {
-            UseAnim animation = rider.getUseItem().getUseAnimation();
-            if (animation == UseAnim.BOW
-                    || animation == UseAnim.CROSSBOW
-                    || animation == UseAnim.SPEAR) {
-                return true;
-            }
-        }
-
-        // RPG Series exposes its active skill attack on the player. Keep this optional
-        // through reflection so the compatibility mod does not require that dependency.
-        try {
-            Method getter = rider.getClass().getMethod("getCurrentSkillAttack");
-            return getter.invoke(rider) != null;
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
-            return false;
+    private static State getState(Player rider) {
+        synchronized (STATES) {
+            return STATES.get(key(rider));
         }
     }
 
@@ -147,7 +148,7 @@ public final class MountedHorseCombatState {
         return new StateKey(rider.getUUID(), rider.level().isClientSide);
     }
 
-    private static void restoreRiderFacing(Player rider, AbstractHorse horse) {
+    private static void restoreRiderPose(Player rider, AbstractHorse horse, State state) {
         float yaw = horse.getYRot();
         float pitch = horse.getXRot();
         rider.setYRot(yaw);
