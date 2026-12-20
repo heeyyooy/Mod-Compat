@@ -8,24 +8,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
 
 /**
- * Keeps a ridden horse's yaw independent from the rider's temporary Orbit Camera attack aim.
- * The rider rotation itself remains untouched so side attacks continue to face the crosshair.
+ * Prevents Swivel from directly writing the Orbit Camera yaw into the local horse.
+ * Rider yaw is intentionally not cancelled; passenger rotation is handled separately.
  */
 @Mixin(Entity.class)
 public abstract class SwivelMountedAttackRotationMixin {
     @Inject(method = "setYRot(F)V", at = @At("HEAD"), cancellable = true, require = 0)
-    private void modcompat$preserveHorseYawDuringMountedAttack(float yaw, CallbackInfo ci) {
+    private void modcompat$preserveHorseYawDuringMountedAction(float yaw, CallbackInfo ci) {
         Entity entity = (Entity) (Object) this;
         if (SwivelAimBridge.shouldPreserveMountedVehicleYaw(entity)) {
             ci.cancel();
-            return;
         }
-
-        SwivelAimBridge.captureMountedAttackHeading(entity);
-    }
-
-    @Inject(method = "setXRot(F)V", at = @At("HEAD"), require = 0)
-    private void modcompat$captureHeadingBeforePitchChange(float pitch, CallbackInfo ci) {
-        SwivelAimBridge.captureMountedAttackHeading((Entity) (Object) this);
     }
 }
