@@ -22,7 +22,7 @@ import ru.heeyyooy.modcompat.compat.MountedHorseCombatState;
 @Mixin(MultiPlayerGameMode.class)
 public abstract class SwivelMountedUseItemPacketMixin {
     @Inject(
-            method = "lambda$useItem$0",
+            method = {"lambda$useItem$5", "method_41929"},
             at = @At("TAIL"),
             cancellable = true,
             require = 0
