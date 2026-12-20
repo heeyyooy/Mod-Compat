@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
 
-/** Aligns the local player with the Orbit Camera immediately before a normal entity attack. */
+/** Starts independent mounted combat aim before vanilla or Better Combat processes the swing. */
 @Mixin(value = Player.class, priority = 2000)
 public abstract class SwivelPlayerAttackMixin {
     @Inject(
@@ -18,7 +18,7 @@ public abstract class SwivelPlayerAttackMixin {
     )
     private void modcompat$alignBeforeEntityAttack(Entity target, CallbackInfo ci) {
         Entity player = (Entity) (Object) this;
-        SwivelAimBridge.captureMountedAttackHeading(player, true);
+        SwivelAimBridge.beginMountedCombatAction(player);
         SwivelAimBridge.alignPlayerToOrbitAim(player);
     }
 }
