@@ -22,6 +22,8 @@ public record MountedCombatStatePayload() implements CustomPacketPayload {
             StreamCodec.unit(INSTANCE);
 
     private static int lastSentTick = Integer.MIN_VALUE;
+    private static Player lastSentPlayer;
+    private static Object lastSentConnection;
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -44,6 +46,12 @@ public record MountedCombatStatePayload() implements CustomPacketPayload {
         var connection = minecraft.getConnection();
         if (player == null || connection == null || !connection.hasChannel(TYPE)) {
             return;
+        }
+
+        if (player != lastSentPlayer || connection != lastSentConnection) {
+            lastSentPlayer = player;
+            lastSentConnection = connection;
+            lastSentTick = Integer.MIN_VALUE;
         }
 
         int tick = player.tickCount;
