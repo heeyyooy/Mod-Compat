@@ -976,8 +976,24 @@ public final class SwivelAimBridge {
     }
 
     /**
+     * Updates only the rider model's body/head split while preserving the live rider yaw.
+     * Used while WASD is held so a release-grace cleanup cannot pin the movement heading.
+     */
+    private static void updateMountedSteeringModelPose(Entity rider) {
+        if (!(rider instanceof LivingEntity living) || !isMountedOnHorse(rider)) {
+            return;
+        }
+        AimRotation aim = readMountedOrbitAim(rider);
+        living.setYBodyRot(getMountedSteeringYaw(rider));
+        if (aim != null) {
+            living.setYHeadRot(aim.yaw());
+        }
+    }
+
+    /**
      * startAttack can rotate the rider toward the crosshair even when no entity is hit.
-     * Restore the independently captured steering yaw as soon as the click handler returns.
+     * Restore the independently captured steering yaw as soon as the click handler returns,
+     * except when the player is actively changing the horse's heading with WASD.
      */
     public static void restoreMountedSteeringAfterAttackInput() {
         Minecraft minecraft = Minecraft.getInstance();
@@ -992,6 +1008,21 @@ public final class SwivelAimBridge {
             return;
         }
         updateMountedSteeringRotation(rider, true);
+        if (isMountedSteeringInputActive(minecraft)) {
+            // Do not push the pre-attack rider yaw back over a new WASD steering turn.
+            // Keep the body on the latest captured movement heading and the head on Orbit aim.
+            refreshMountedCombatHeading(rider);
+            updateMountedSteeringModelPose(rider);
+            LOGGER.info(
+                    "[Mod Compat][Horse Steering] stage=START_ATTACK_STEERING_INPUT_PRESERVED tick={} "
+                            + "steeringYaw={} riderYaw={} keys={}",
+                    rider.tickCount,
+                    getMountedSteeringYaw(rider),
+                    rider.getYRot(),
+                    describeControls(minecraft)
+            );
+            return;
+        }
         restoreMountedSteeringPose(rider, "START_ATTACK_STEERING_RESTORED", true);
     }
 
@@ -1066,16 +1097,23 @@ public final class SwivelAimBridge {
 
             boolean combatStateActive = actionInputActive || updateMountedCombatState(player);
             if (combatStateActive) {
+                boolean steeringInputActive = isMountedSteeringInputActive(minecraft);
                 updateMountedSteeringRotation(player, true);
-                if (!actionInputActive && isMountedSteeringInputActive(minecraft)) {
+                if (steeringInputActive) {
+                    // A fixed release-grace yaw was suppressing the very WASD turn that
+                    // should update the horse. Let Swivel's independent movement heading
+                    // reach the rider; the Entity.setYRot gate still keeps camera aim away
+                    // from the horse, and this cached yaw is sent to the server below.
                     refreshMountedCombatHeading(player);
+                    updateMountedSteeringModelPose(player);
+                } else {
+                    restoreMountedSteeringPose(
+                            player,
+                            actionInputActive ? "LOCAL_PLAYER_TICK_DURING_ATTACK" : "LOCAL_PLAYER_TICK_RELEASE_GRACE",
+                            false
+                    );
                 }
-                restoreMountedSteeringPose(
-                        player,
-                        actionInputActive ? "LOCAL_PLAYER_TICK_DURING_ATTACK" : "LOCAL_PLAYER_TICK_RELEASE_GRACE",
-                        false
-                );
-                if (actionInputActive || isMountedSteeringInputActive(minecraft)) {
+                if (actionInputActive || steeringInputActive) {
                     logMountedSteeringSnapshot(
                             actionInputActive ? "LOCAL_PLAYER_TICK_DURING_ATTACK" : "LOCAL_PLAYER_TICK_RELEASE_GRACE",
                             player
