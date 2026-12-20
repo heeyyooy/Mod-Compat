@@ -1,19 +1,18 @@
 package ru.heeyyooy.modcompat.mixin;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
+import ru.heeyyooy.modcompat.compat.MountedHorseCombatState;
 
 /**
- * AbstractHorse.positionRider copies the horse's bodyYaw to every LivingEntity passenger
- * after placing them. During an aimed action, restore the rider's independent body/head yaw
- * immediately after that copy. The rider's position and the horse's own rotation are untouched.
+ * AbstractHorse copies its body yaw to passengers after positioning them.
+ * Keep the rider's independent body/head rotation while shared mounted combat is active.
+ * This mixin is common-side so the server and client maintain the same passenger pose.
  */
 @Mixin(value = AbstractHorse.class, priority = 2000)
 public abstract class SwivelMountedPassengerRotationMixin {
@@ -27,15 +26,14 @@ public abstract class SwivelMountedPassengerRotationMixin {
             Entity.MoveFunction moveFunction,
             CallbackInfo ci
     ) {
-        if (passenger != Minecraft.getInstance().player
-                || !(passenger instanceof LivingEntity living)
-                || passenger.getVehicle() != (Entity) (Object) this
-                || !SwivelAimBridge.isMountedCombatActive(passenger)) {
+        Entity horse = (Entity) (Object) this;
+        if (!(passenger instanceof Player rider)
+                || rider.getVehicle() != horse
+                || !MountedHorseCombatState.isActive(horse, rider)) {
             return;
         }
 
-        float riderYaw = passenger.getYRot();
-        living.setYBodyRot(riderYaw);
-        living.setYHeadRot(riderYaw);
+        rider.setYBodyRot(rider.getYRot());
+        rider.setYHeadRot(rider.getYRot());
     }
 }
