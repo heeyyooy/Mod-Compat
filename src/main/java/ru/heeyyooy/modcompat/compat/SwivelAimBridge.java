@@ -1464,15 +1464,10 @@ public final class SwivelAimBridge {
                 && Math.abs(net.minecraft.util.Mth.wrapDegrees(requestedYaw - combatAimYaw)) < 1.0F
                 && Math.abs(net.minecraft.util.Mth.wrapDegrees(steeringYaw - combatAimYaw)) >= 1.0F;
 
-        // Idle attacks must not rotate the horse toward the crosshair. When a movement key is
-        // held, however, this yaw is part of active mounted steering: retain it as the new
-        // steering heading too, so both local control and rewritten movement packets use it.
-        boolean preserve = requestedAimYaw && !steeringInputActive;
-        if (requestedAimYaw && steeringInputActive) {
-            mountedSteeringVehicle = entity;
-            mountedSteeringYaw = requestedYaw;
-            mountedSteeringCaptured = true;
-        }
+        // A camera-facing write is never a steering update, even while WASD is held.
+        // The steering yaw is captured separately from the rider pose; overwriting it here
+        // would make the next horse tick and movement packet turn toward the attack direction.
+        boolean preserve = requestedAimYaw;
         boolean shouldLogYawGate = preserve
                 ? lastHorseYawWriteLogTick != rider.tickCount
                 : lastHorseYawWriteLogTick == Integer.MIN_VALUE
