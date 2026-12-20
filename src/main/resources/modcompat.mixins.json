@@ -24,6 +24,7 @@
     "SwivelServerboundMovementPacketAccessor",
     "SwivelConnectionMovementMixin",
     "SwivelPlayerAttackMixin",
+    "SwivelMountedUseItemPacketMixin",
     "SwivelMountedAttackRotationMixin",
     "BetterCombatMountedOrbitTargetMixin",
     "VeilDebugGroupStackMixin",
