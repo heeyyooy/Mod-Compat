@@ -56,14 +56,30 @@ public final class SwivelAimBridge {
 
     private static final class SpellTargetScope {
         private final Entity entity;
-        private final float yaw;
-        private final float pitch;
+        private final float originalYaw;
+        private final float originalPitch;
+        private final float originalYawO;
+        private final float originalPitchO;
+        private final float aimYaw;
+        private final float aimPitch;
         private int depth = 1;
 
-        private SpellTargetScope(Entity entity, float yaw, float pitch) {
+        private SpellTargetScope(
+                Entity entity,
+                float originalYaw,
+                float originalPitch,
+                float originalYawO,
+                float originalPitchO,
+                float aimYaw,
+                float aimPitch
+        ) {
             this.entity = entity;
-            this.yaw = yaw;
-            this.pitch = pitch;
+            this.originalYaw = originalYaw;
+            this.originalPitch = originalPitch;
+            this.originalYawO = originalYawO;
+            this.originalPitchO = originalPitchO;
+            this.aimYaw = aimYaw;
+            this.aimPitch = aimPitch;
         }
     }
 
@@ -150,11 +166,9 @@ public final class SwivelAimBridge {
     }
 
     /**
-     * Spell Engine invokes findTargets both when a cast starts and on every tick while it is
-     * charging/channeling. Temporarily swap the local player's view to Swivel's orbit-camera
-     * aim for that calculation, then synchronize the same yaw/pitch to the local model and server.
-     * Movement remains independent because only the facing values are changed, not its velocity.
-     * Nested findTargets overloads share one scope so Swivel's saved rotation is restored once.
+     * Spell Engine reads the caster's entity yaw/pitch while finding targets. Temporarily expose
+     * Orbit Camera angles only for that synchronous calculation, then restore the steering yaw.
+     * Nested findTargets overloads share one scope so original rotations are restored once.
      */
     public static void beginSpellTargeting(Entity caster) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -164,25 +178,35 @@ public final class SwivelAimBridge {
             return;
         }
 
-        beginMountedCombatAction(caster);
         SpellTargetScope current = SPELL_TARGET_SCOPE.get();
         if (current != null && current.entity == caster) {
             current.depth++;
             return;
         }
 
-        if (!startSwivelAim()) {
+        AimRotation aim = readOrbitAim(caster);
+        if (aim == null) {
             return;
         }
 
-        float yaw = caster.getYRot();
-        float pitch = caster.getXRot();
-        if (!Float.isFinite(yaw) || !Float.isFinite(pitch)) {
-            endSwivelAim();
-            return;
-        }
+        beginMountedCombatAction(caster);
+        SpellTargetScope scope = new SpellTargetScope(
+                caster,
+                caster.getYRot(),
+                caster.getXRot(),
+                caster.yRotO,
+                caster.xRotO,
+                aim.yaw(),
+                aim.pitch()
+        );
+        SPELL_TARGET_SCOPE.set(scope);
 
-        SPELL_TARGET_SCOPE.set(new SpellTargetScope(caster, yaw, pitch));
+        // SpellTarget uses caster.getViewVector()/getYRot for its target ray.
+        // This is synchronous and is restored in endSpellTargeting before the next entity tick.
+        caster.setYRot(aim.yaw());
+        caster.setXRot(aim.pitch());
+        caster.yRotO = aim.yaw();
+        caster.xRotO = aim.pitch();
     }
 
     public static void endSpellTargeting(Entity caster) {
@@ -199,19 +223,23 @@ public final class SwivelAimBridge {
 
         Minecraft minecraft = Minecraft.getInstance();
         if (caster != minecraft.player) {
-            endSwivelAim();
             return;
         }
 
-        endSwivelAim();
-        rememberParticleAim(caster, scope.yaw, scope.pitch);
+        // Restore movement/horse steering rotation immediately after target calculation.
+        caster.setYRot(scope.originalYaw);
+        caster.setXRot(scope.originalPitch);
+        caster.yRotO = scope.originalYawO;
+        caster.xRotO = scope.originalPitchO;
+
+        rememberParticleAim(caster, scope.aimYaw, scope.aimPitch);
+        AimRotation aim = new AimRotation(scope.aimYaw, scope.aimPitch);
         if (isMountedOnHorse(caster)) {
-            AimRotation aim = new AimRotation(scope.yaw, scope.pitch);
             extendMountedCombatState(caster, MOUNTED_MELEE_RELEASE_GRACE_TICKS, aim);
             applyMountedCombatPose(caster, aim);
         } else {
-            applyRotation(caster, scope.yaw, scope.pitch);
-            sendRotationPacket(minecraft, caster, scope.yaw, scope.pitch);
+            applyRotation(caster, scope.aimYaw, scope.aimPitch);
+            sendRotationPacket(minecraft, caster, scope.aimYaw, scope.aimPitch);
         }
     }
 
