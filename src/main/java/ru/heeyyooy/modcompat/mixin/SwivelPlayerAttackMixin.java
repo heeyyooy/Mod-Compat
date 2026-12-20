@@ -18,7 +18,19 @@ public abstract class SwivelPlayerAttackMixin {
     )
     private void modcompat$alignBeforeEntityAttack(Entity target, CallbackInfo ci) {
         Entity player = (Entity) (Object) this;
-        SwivelAimBridge.beginMountedCombatAction(player);
-        SwivelAimBridge.alignPlayerToMountedCombatAim(player);
+        if (SwivelAimBridge.isMountedOnHorse(player)) {
+            SwivelAimBridge.beginMountedAttackExecution(player);
+        } else {
+            SwivelAimBridge.alignPlayerToMountedCombatAim(player);
+        }
+    }
+
+    @Inject(
+            method = "attack(Lnet/minecraft/world/entity/Entity;)V",
+            at = @At("TAIL"),
+            require = 0
+    )
+    private void modcompat$restoreMountedSteeringRotation(Entity target, CallbackInfo ci) {
+        SwivelAimBridge.endMountedAttackExecution((Entity) (Object) this);
     }
 }
