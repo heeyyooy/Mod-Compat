@@ -824,11 +824,15 @@ public final class SwivelAimBridge {
                 if (aim != null) {
                     extendMountedCombatState(player, MOUNTED_ACTION_RELEASE_GRACE_TICKS, aim);
                 }
+                logMountedSteeringSnapshot("LOCAL_PLAYER_TICK_DURING_ATTACK", player);
                 return;
             }
 
-            // Allow the short release window to expire naturally; the model follows the horse.
-            updateMountedCombatState(player);
+            // Also sample steering keys during the short post-attack grace window.
+            boolean combatStateActive = updateMountedCombatState(player);
+            if (combatStateActive && isMountedSteeringInputActive(minecraft)) {
+                logMountedSteeringSnapshot("LOCAL_PLAYER_TICK_RELEASE_GRACE", player);
+            }
             return;
         }
 
