@@ -1457,16 +1457,22 @@ public final class SwivelAimBridge {
         AimRotation liveAim = readMountedOrbitAim(rider);
         float combatAimYaw = liveAim != null ? liveAim.yaw() : state == null ? Float.NaN : state.aimYaw();
         boolean steeringInputActive = isMountedSteeringInputActive(minecraft);
-        // Keep attack-only camera rotation out of horse control while idle. As soon as the
-        // rider presses a movement key, restore Swivel's normal mounted steering so the horse
-        // can turn and move during the attack/release window exactly as it does outside combat.
+        // Identify Swivel's direct camera-facing write independently from steering input.
         boolean requestedAimYaw = stateActive && state != null
                 && state.vehicle() == entity
-                && !steeringInputActive
                 && Float.isFinite(combatAimYaw)
                 && Math.abs(net.minecraft.util.Mth.wrapDegrees(requestedYaw - combatAimYaw)) < 1.0F
                 && Math.abs(net.minecraft.util.Mth.wrapDegrees(steeringYaw - combatAimYaw)) >= 1.0F;
-        boolean preserve = requestedAimYaw;
+
+        // Idle attacks must not rotate the horse toward the crosshair. When a movement key is
+        // held, however, this yaw is part of active mounted steering: retain it as the new
+        // steering heading too, so both local control and rewritten movement packets use it.
+        boolean preserve = requestedAimYaw && !steeringInputActive;
+        if (requestedAimYaw && steeringInputActive) {
+            mountedSteeringVehicle = entity;
+            mountedSteeringYaw = requestedYaw;
+            mountedSteeringCaptured = true;
+        }
         boolean shouldLogYawGate = preserve
                 ? lastHorseYawWriteLogTick != rider.tickCount
                 : lastHorseYawWriteLogTick == Integer.MIN_VALUE
