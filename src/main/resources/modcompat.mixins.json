@@ -25,7 +25,6 @@
     "SwivelConnectionMovementMixin",
     "SwivelPlayerAttackMixin",
     "SwivelMountedAttackRotationMixin",
-    "SwivelMountedHorseAttackMixin",
     "BetterCombatMountedOrbitTargetMixin",
     "VeilDebugGroupStackMixin",
     "SpatialGuiDragonRidingMixin",
@@ -36,7 +35,7 @@
     "defaultRequire": 1
   },
   "mixins": [
-    "SwivelMountedHorseTickControlledMixin",
+    "SwivelMountedHorseAttackMixin",
     "SwivelMountedCombatPlayerAttackStateMixin",
     "SwivelMountedWeaponUseMixin",
     "SwivelMountedPassengerRotationMixin"
