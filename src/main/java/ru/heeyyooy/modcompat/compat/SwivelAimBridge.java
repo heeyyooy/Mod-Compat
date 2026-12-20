@@ -8,6 +8,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 
@@ -40,6 +41,7 @@ public final class SwivelAimBridge {
     private record MountedAttackAim(
             Entity vehicle,
             float vehicleYaw,
+            float vehiclePitch,
             float riderYaw,
             float riderPitch,
             int expiryTick
@@ -280,6 +282,7 @@ public final class SwivelAimBridge {
             mountedAttackAim = new MountedAttackAim(
                     vehicle,
                     vehicle.getYRot(),
+                    vehicle.getXRot(),
                     rider.getYRot(),
                     rider.getXRot(),
                     rider.tickCount + MOUNTED_ATTACK_HOLD_TICKS
@@ -288,6 +291,7 @@ public final class SwivelAimBridge {
             mountedAttackAim = new MountedAttackAim(
                     current.vehicle(),
                     current.vehicleYaw(),
+                    current.vehiclePitch(),
                     current.riderYaw(),
                     current.riderPitch(),
                     rider.tickCount + MOUNTED_ATTACK_HOLD_TICKS
@@ -329,6 +333,24 @@ public final class SwivelAimBridge {
 
         MountedAttackAim current = getMountedAttackAim(rider);
         return current != null && current.vehicle() == entity;
+    }
+
+    /**
+     * Supplies the horse's captured rotation to vanilla's ridden-vehicle control path.
+     * This keeps the horse moving on its original heading while the rider can face the
+     * independent Orbit Camera target.
+     */
+    public static Vec2 mountedHorseRiddenRotation(Entity vehicle, Entity rider) {
+        if (shouldCaptureMountedAttackHeading(rider)) {
+            captureMountedAttackHeading(rider);
+        }
+
+        MountedAttackAim current = getMountedAttackAim(rider);
+        if (current == null || current.vehicle() != vehicle) {
+            return null;
+        }
+
+        return new Vec2(current.vehiclePitch(), current.vehicleYaw());
     }
 
     private static boolean shouldCaptureMountedAttackHeading(Entity entity) {
