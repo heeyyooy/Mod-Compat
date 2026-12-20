@@ -11,9 +11,9 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 import ru.heeyyooy.modcompat.compat.DragonFlightState;
 import ru.heeyyooy.modcompat.compat.InteracticPickupInputBridge;
-import ru.heeyyooy.modcompat.compat.MountedCombatStatePayload;
 import ru.heeyyooy.modcompat.compat.PunchyPickupBridge;
 import ru.heeyyooy.modcompat.compat.RpgSeriesEmfAnimationCompat;
+import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
 
 @Mod(value = ModCompat.MOD_ID, dist = Dist.CLIENT)
 public final class ModCompat {
@@ -31,8 +31,11 @@ public final class ModCompat {
                 ModList.get().isLoaded("faunaengine"));
 
         PunchyPickupBridge.register();
-        modEventBus.addListener(MountedCombatStatePayload::register);
         RpgSeriesEmfAnimationCompat.register();
+
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Pre event) -> {
+            SwivelAimBridge.captureMountedCombatInput();
+        });
 
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> {
             DragonFlightState.isRidingDragon();
