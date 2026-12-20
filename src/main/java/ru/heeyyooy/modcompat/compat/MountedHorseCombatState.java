@@ -96,6 +96,69 @@ public final class MountedHorseCombatState {
      * Rotation returned to AbstractHorse.tickControlled. It is the saved horse rotation,
      * never the rider's current combat aim.
      */
+    /**
+     * Updates only the independent mount heading on the client. The rider's Orbit aim and
+     * the action-state expiry remain unchanged.
+     */
+    public static void updateSteeringYaw(Player rider, float horseYaw, float horsePitch) {
+        if (rider == null || !Float.isFinite(horseYaw) || !Float.isFinite(horsePitch)
+                || !(rider.getVehicle() instanceof AbstractHorse horse)) {
+            return;
+        }
+
+        StateKey key = key(rider);
+        synchronized (STATES) {
+            State current = STATES.get(key);
+            if (current == null || !current.horseId().equals(horse.getUUID())
+                    || rider.tickCount > current.expiryTick()) {
+                return;
+            }
+
+            STATES.put(key, new State(
+                    current.horseId(),
+                    horseYaw,
+                    horsePitch,
+                    current.aimYaw(),
+                    current.aimPitch(),
+                    current.expiryTick()
+            ));
+        }
+    }
+
+    /**
+     * Applies the latest client steering heading on the logical server while preserving the
+     * independent rider aim and the original action-state timeout.
+     */
+    public static void synchronizeFromClient(
+            Player rider, float horseYaw, float horsePitch, int graceTicks) {
+        if (rider == null || graceTicks <= 0
+                || !Float.isFinite(horseYaw) || !Float.isFinite(horsePitch)
+                || !(rider.getVehicle() instanceof AbstractHorse horse)) {
+            return;
+        }
+
+        StateKey key = key(rider);
+        synchronized (STATES) {
+            State current = STATES.get(key);
+            boolean sameHorse = current != null
+                    && current.horseId().equals(horse.getUUID())
+                    && rider.tickCount <= current.expiryTick();
+            float aimYaw = sameHorse ? current.aimYaw() : rider.getYRot();
+            float aimPitch = sameHorse ? current.aimPitch() : rider.getXRot();
+            int expiryTick = sameHorse
+                    ? current.expiryTick()
+                    : rider.tickCount + Math.max(graceTicks, DISCRETE_ACTION_GRACE_TICKS);
+            STATES.put(key, new State(
+                    horse.getUUID(),
+                    horseYaw,
+                    horsePitch,
+                    aimYaw,
+                    aimPitch,
+                    expiryTick
+            ));
+        }
+    }
+
     public static Vec2 controlledRotation(AbstractHorse horse, Player rider) {
         State state = getActiveState(horse, rider);
         if (state == null) {

@@ -49,10 +49,13 @@ public final class SwivelAimBridge {
     // Once the action and its short release animation finish, vanilla passenger rotation resumes.
     private static final int MOUNTED_ACTION_RELEASE_GRACE_TICKS = 6;
     private static final int MOUNTED_MELEE_RELEASE_GRACE_TICKS = 8;
+    // While Orbit Camera owns rider yaw, A/D remain independent horse-turn controls.
+    private static final float MOUNTED_STEERING_TURN_DEGREES_PER_TICK = 5.0F;
     private static volatile MountedCombatState mountedCombatState;
     private static int lastSteeringSnapshotTick = Integer.MIN_VALUE;
     private static int lastHorseYawWriteLogTick = Integer.MIN_VALUE;
     private static int lastMovementPacketLogTick = Integer.MIN_VALUE;
+    private static int lastSteeringRotationLogTick = Integer.MIN_VALUE;
 
 
     private record MountedCombatState(
@@ -335,6 +338,78 @@ public final class SwivelAimBridge {
                 || minecraft.options.keyLeft.isDown()
                 || minecraft.options.keyDown.isDown()
                 || minecraft.options.keyRight.isDown();
+    }
+
+    /**
+     * Applies A/D as a dedicated turn input while Orbit owns the rider's look direction.
+     * W/S continue to control forward/reverse movement relative to the horse's heading.
+     */
+    private static void updateMountedHorseSteering(Minecraft minecraft, Entity rider) {
+        MountedCombatState current = mountedCombatState;
+        if (current == null || current.vehicle() != rider.getVehicle()) {
+            return;
+        }
+
+        boolean turnLeft = minecraft.options.keyLeft.isDown();
+        boolean turnRight = minecraft.options.keyRight.isDown();
+        if (turnLeft == turnRight) {
+            return;
+        }
+
+        // Minecraft yaw grows to the left: A increases yaw, D decreases it.
+        float turnDelta = turnLeft
+                ? MOUNTED_STEERING_TURN_DEGREES_PER_TICK
+                : -MOUNTED_STEERING_TURN_DEGREES_PER_TICK;
+        float previousYaw = current.vehicle().getYRot();
+        float nextYaw = previousYaw + turnDelta;
+        if (!Float.isFinite(nextYaw)) {
+            return;
+        }
+
+        mountedCombatState = new MountedCombatState(
+                current.vehicle(),
+                nextYaw,
+                current.vehiclePitch(),
+                current.aimYaw(),
+                current.aimPitch(),
+                current.expiryTick()
+        );
+        if (rider instanceof Player player) {
+            MountedHorseCombatState.updateSteeringYaw(
+                    player,
+                    nextYaw,
+                    current.vehiclePitch()
+            );
+        }
+
+        int tick = rider.tickCount;
+        if (lastSteeringRotationLogTick == Integer.MIN_VALUE
+                || tick < lastSteeringRotationLogTick
+                || tick - lastSteeringRotationLogTick >= 4) {
+            lastSteeringRotationLogTick = tick;
+            LOGGER.info(
+                    "[Mod Compat][Horse Steering] stage=INDEPENDENT_STEERING_UPDATE tick={} "
+                            + "turnInput={} turnDelta={} previousYaw={} nextYaw={} "
+                            + "aimYaw={} keys={} explanation=horse_heading_changes_from_A_D_not_orbit_aim",
+                    tick,
+                    turnLeft ? "A" : "D",
+                    turnDelta,
+                    previousYaw,
+                    nextYaw,
+                    current.aimYaw(),
+                    describeControls(minecraft)
+            );
+        }
+    }
+
+    private static boolean sameYaw(float first, float second) {
+        float difference = (first - second) % 360.0F;
+        if (difference >= 180.0F) {
+            difference -= 360.0F;
+        } else if (difference < -180.0F) {
+            difference += 360.0F;
+        }
+        return Math.abs(difference) < 0.01F;
     }
 
     private static String describeControls(Minecraft minecraft) {
@@ -804,6 +879,18 @@ public final class SwivelAimBridge {
             beginMountedCombatAction(player);
         }
         boolean combatStateActive = isMountedCombatActive(player);
+        if (combatStateActive) {
+            updateMountedHorseSteering(minecraft, player);
+
+            MountedCombatState state = mountedCombatState;
+            if (state != null && state.vehicle() == player.getVehicle()) {
+                // Synchronize the independent horse heading, never the temporary Orbit aim.
+                MountedHorseHeadingPayload.sendIfSupported(
+                        state.vehicleYaw(),
+                        state.vehiclePitch()
+                );
+            }
+        }
         if (actionInputActive || (combatStateActive && isMountedSteeringInputActive(minecraft))) {
             logMountedSteeringSnapshot("CLIENT_TICK_PRE_BEFORE_HORSE_CONTROL", player);
         }
@@ -1216,8 +1303,14 @@ public final class SwivelAimBridge {
             // Snapshot before Swivel's attempted horse rotation is allowed to overwrite it.
             beginMountedCombatAction(rider);
         }
-        boolean preserve = updateMountedCombatState(rider);
-        boolean shouldLogYawGate = preserve
+        boolean combatStateActive = updateMountedCombatState(rider);
+        MountedCombatState state = mountedCombatState;
+        boolean trackedSteeringWrite = combatStateActive
+                && state != null
+                && state.vehicle() == entity
+                && sameYaw(requestedYaw, state.vehicleYaw());
+        boolean preserve = combatStateActive && !trackedSteeringWrite;
+        boolean shouldLogYawGate = (preserve || trackedSteeringWrite)
                 ? lastHorseYawWriteLogTick != rider.tickCount
                 : lastHorseYawWriteLogTick == Integer.MIN_VALUE
                 || rider.tickCount < lastHorseYawWriteLogTick
@@ -1226,13 +1319,16 @@ public final class SwivelAimBridge {
             lastHorseYawWriteLogTick = rider.tickCount;
             LOGGER.info(
                     "[Mod Compat][Horse Steering] stage=HORSE_SET_Y_ROT_GATE tick={} "
-                            + "decision={} reason={} requestedYaw={} currentHorseYaw={} "
+                            + "decision={} reason={} requestedYaw={} currentHorseYaw={} trackedSteeringYaw={} "
                             + "keys={} actionInputActive={} savedCombatState={} horseMotion={} caller={}",
                     rider.tickCount,
                     preserve ? "CANCELLED" : "ALLOWED",
-                    preserve ? "mounted_combat_state_active_blocks_direct_horse_rotation" : "no_active_mounted_combat_state",
+                    preserve ? "blocks_orbit_or_untracked_yaw" : trackedSteeringWrite
+                            ? "allows_only_tracked_independent_steering_yaw"
+                            : "no_active_mounted_combat_state",
                     requestedYaw,
                     entity.getYRot(),
+                    state == null ? "n/a" : state.vehicleYaw(),
                     describeControls(minecraft),
                     actionInputActive,
                     describeCombatState(entity),
