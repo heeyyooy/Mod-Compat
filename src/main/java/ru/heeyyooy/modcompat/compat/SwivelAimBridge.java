@@ -803,9 +803,9 @@ public final class SwivelAimBridge {
         boolean actionInputActive = isMountedCombatInputActive(minecraft);
         if (actionInputActive) {
             beginMountedCombatAction(player);
-        } else {
-            releaseMountedHorseHeadingLock(player);
         }
+        // Keep the captured heading through the short release grace. Expiration restores the
+        // rider to the live horse heading before ordinary steering is allowed to resume.
         boolean combatStateActive = isMountedCombatActive(player);
         if (actionInputActive || (combatStateActive && isMountedSteeringInputActive(minecraft))) {
             logMountedSteeringSnapshot("CLIENT_TICK_PRE_BEFORE_HORSE_CONTROL", player);
@@ -881,9 +881,9 @@ public final class SwivelAimBridge {
                 return;
             }
 
-            // Keep the rider's short visual/action grace state, but return the horse to
-            // normal Swivel/vanilla steering as soon as the action input is released.
-            releaseMountedHorseHeadingLock(player);
+            // Do not unlock the horse at mouse-button release: Swivel has just rotated the
+            // rider toward the attack target. Keep the saved mount heading during the grace
+            // window; updateMountedCombatState restores the rider to the horse before unlock.
             boolean combatStateActive = updateMountedCombatState(player);
             if (combatStateActive && isMountedSteeringInputActive(minecraft)) {
                 logMountedSteeringSnapshot("LOCAL_PLAYER_TICK_RELEASE_GRACE", player);
@@ -927,7 +927,7 @@ public final class SwivelAimBridge {
             if (isMountedCombatInputActive(minecraft)) {
                 beginMountedCombatAction(player);
             } else {
-                releaseMountedHorseHeadingLock(player);
+                updateMountedCombatState(player);
             }
             if (!isMountedCombatActive(player) || !mountedHorseHeadingLocked) {
                 return;
@@ -1266,6 +1266,16 @@ public final class SwivelAimBridge {
             living.setYBodyRot(yaw);
         }
         sendRotationPacket(Minecraft.getInstance(), rider, yaw, pitch);
+        LOGGER.info(
+                "[Mod Compat][Horse Steering] stage=RIDER_POSE_RESTORED tick={} "
+                        + "restoredYaw={} horseYaw={} previousAimYaw={} expiryTick={} "
+                        + "reason=mounted_action_release_grace_expired",
+                rider.tickCount,
+                yaw,
+                state.vehicle().getYRot(),
+                state.aimYaw(),
+                state.expiryTick()
+        );
     }
 
     /**
@@ -1286,9 +1296,9 @@ public final class SwivelAimBridge {
         if (actionInputActive) {
             // Snapshot before Swivel's attempted horse rotation is allowed to overwrite it.
             beginMountedCombatAction(rider);
-        } else {
-            releaseMountedHorseHeadingLock(rider);
         }
+        // A release is not a steering command: keep blocking the stale Orbit aim until the
+        // release grace expires and restoreMountedRiderPose aligns the rider with the horse.
         boolean stateActive = updateMountedCombatState(rider);
         boolean preserve = mountedHorseHeadingLocked && stateActive;
         boolean shouldLogYawGate = preserve
