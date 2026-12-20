@@ -383,13 +383,16 @@ public final class SwivelAimBridge {
         }
 
         float yaw = state.vehicle().getYRot();
+        float pitch = state.vehicle().getXRot();
         rider.setYRot(yaw);
+        rider.setXRot(pitch);
         rider.yRotO = yaw;
+        rider.xRotO = pitch;
         if (rider instanceof LivingEntity living) {
             living.setYHeadRot(yaw);
             living.setYBodyRot(yaw);
         }
-        sendRotationPacket(Minecraft.getInstance(), rider, yaw, rider.getXRot());
+        sendRotationPacket(Minecraft.getInstance(), rider, yaw, pitch);
     }
 
     /**
