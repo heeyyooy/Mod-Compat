@@ -7,6 +7,7 @@ import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -39,7 +40,8 @@ public abstract class SwivelConnectionMovementMixin {
             return;
         }
 
-        if (packet instanceof ServerboundInteractPacket) {
+        if (packet instanceof ServerboundInteractPacket
+                || packet instanceof ServerboundUseItemPacket) {
             SwivelAimBridge.beginMountedActionPacketRotation();
             return;
         }
@@ -64,7 +66,8 @@ public abstract class SwivelConnectionMovementMixin {
     )
     private void modcompat$restoreHorseRotationAfterAction(
             Packet<?> packet, CallbackInfo ci) {
-        if (packet instanceof ServerboundInteractPacket) {
+        if (packet instanceof ServerboundInteractPacket
+                || packet instanceof ServerboundUseItemPacket) {
             SwivelAimBridge.endMountedActionPacketRotation();
             return;
         }
