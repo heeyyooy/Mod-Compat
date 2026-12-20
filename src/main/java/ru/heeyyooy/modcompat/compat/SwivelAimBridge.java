@@ -60,6 +60,117 @@ public final class SwivelAimBridge {
     }
 
 
+
+    /**
+     * Replaces the mounted Orbit crosshair target with a ray cast from the actual rendered
+     * camera. Vanilla 1.21.1 still calculates the target along the rider's entity look vector,
+     * which differs from Swivel's independently rotated Orbit camera.
+     *
+     * The camera ray is extended by the camera-to-eye offset, but entity/block reach is still
+     * validated from the rider so the client cannot select targets the server will reject.
+     */
+    public static void updateMountedOrbitCrosshair(float partialTicks) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Player rider = minecraft.player;
+        if (rider == null || minecraft.level == null
+                || !isMountedOnHorse(rider)
+                || !isOrbitThirdPersonActive(rider)) {
+            return;
+        }
+
+        var camera = minecraft.gameRenderer.getMainCamera();
+        if (!camera.isInitialized() || camera.getEntity() != rider) {
+            return;
+        }
+
+        Vec3 cameraPosition = camera.getPosition();
+        var cameraLook = camera.getLookVector();
+        Vec3 direction = new Vec3(cameraLook.x, cameraLook.y, cameraLook.z).normalize();
+        if (direction.lengthSqr() < 1.0E-8D) {
+            return;
+        }
+
+        double blockReach = rider.blockInteractionRange();
+        double entityReach = rider.entityInteractionRange();
+        Vec3 playerEye = rider.getEyePosition(partialTicks);
+        double cameraOffset = cameraPosition.distanceTo(playerEye);
+
+        // Orbit's camera sits behind the rider. Extend the ray by that offset, then apply
+        // the normal interaction-range check from the rider to each candidate.
+        double maxCameraReach = Math.max(blockReach, entityReach) + cameraOffset;
+        Vec3 rayEnd = cameraPosition.add(direction.scale(maxCameraReach));
+
+        BlockHitResult blockHit = minecraft.level.clip(new ClipContext(
+                cameraPosition,
+                rayEnd,
+                ClipContext.Block.OUTLINE,
+                ClipContext.Fluid.NONE,
+                rider
+        ));
+        boolean hasBlockHit = blockHit.getType() != HitResult.Type.MISS;
+        double blockDistanceSqr = hasBlockHit
+                ? cameraPosition.distanceToSqr(blockHit.getLocation())
+                : Double.MAX_VALUE;
+
+        double entityCameraReach = entityReach + cameraOffset;
+        Vec3 entityRayEnd = cameraPosition.add(direction.scale(entityCameraReach));
+        AABB searchBounds = new AABB(cameraPosition, entityRayEnd).inflate(1.0D);
+
+        Entity nearestEntity = null;
+        Vec3 nearestEntityHit = null;
+        double nearestEntityDistanceSqr = Double.MAX_VALUE;
+
+        for (Entity candidate : minecraft.level.getEntities(
+                rider,
+                searchBounds,
+                entity -> entity != rider.getVehicle()
+                        && entity.isPickable()
+                        && !entity.isSpectator()
+                        && rider.canInteractWithEntity(entity, entityReach))) {
+            AABB targetBounds = candidate.getBoundingBox().inflate(0.3D);
+            var intersection = targetBounds.clip(cameraPosition, entityRayEnd);
+            if (intersection.isEmpty() && !targetBounds.contains(cameraPosition)) {
+                continue;
+            }
+
+            Vec3 hitPosition = intersection.orElse(cameraPosition);
+            double distanceSqr = cameraPosition.distanceToSqr(hitPosition);
+            if (distanceSqr < nearestEntityDistanceSqr) {
+                nearestEntity = candidate;
+                nearestEntityHit = hitPosition;
+                nearestEntityDistanceSqr = distanceSqr;
+            }
+        }
+
+        HitResult orbitHit;
+        if (nearestEntity != null
+                && nearestEntityHit != null
+                && nearestEntityDistanceSqr < blockDistanceSqr) {
+            orbitHit = new EntityHitResult(nearestEntity, nearestEntityHit);
+        } else if (hasBlockHit) {
+            if (rider.canInteractWithBlock(blockHit.getBlockPos(), blockReach)) {
+                orbitHit = blockHit;
+            } else {
+                orbitHit = BlockHitResult.miss(
+                        blockHit.getLocation(),
+                        blockHit.getDirection(),
+                        blockHit.getBlockPos()
+                );
+            }
+        } else {
+            orbitHit = BlockHitResult.miss(
+                    rayEnd,
+                    Direction.getNearest(direction.x, direction.y, direction.z),
+                    BlockPos.containing(rayEnd)
+            );
+        }
+
+        minecraft.hitResult = orbitHit;
+        minecraft.crosshairPickEntity = orbitHit instanceof EntityHitResult entityHit
+                ? entityHit.getEntity()
+                : null;
+    }
+
     /**
      * Logs the exact crosshair result consumed by Minecraft when the player starts an attack.
      * This is intentionally limited to mounted combat to avoid filling normal gameplay logs.
