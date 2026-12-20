@@ -1,7 +1,10 @@
 package ru.heeyyooy.modcompat.compat;
 
 import com.mojang.logging.LogUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import ru.heeyyooy.modcompat.mixin.SwivelServerboundMovementPacketAccessor;
 import net.minecraft.world.entity.Entity;
@@ -10,6 +13,8 @@ import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec2;
