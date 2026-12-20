@@ -86,7 +86,13 @@ public final class SwivelAimBridge {
     private record AimRotation(float yaw, float pitch) {
     }
 
-    private record MountedAttackExecution(Entity player, float originalYaw, float originalYawO) {
+    private record MountedAttackExecution(
+            Entity player,
+            float originalYaw,
+            float originalPitch,
+            float originalYawO,
+            float originalPitchO
+    ) {
     }
 
     private record MountedActionPacketRotation(
@@ -184,7 +190,9 @@ public final class SwivelAimBridge {
             return;
         }
 
-        AimRotation aim = readOrbitAim(caster);
+        AimRotation aim = isMountedOnHorse(caster)
+                ? readMountedOrbitAim(caster)
+                : readOrbitAim(caster);
         if (aim == null) {
             return;
         }
@@ -236,7 +244,6 @@ public final class SwivelAimBridge {
         AimRotation aim = new AimRotation(scope.aimYaw, scope.aimPitch);
         if (isMountedOnHorse(caster)) {
             extendMountedCombatState(caster, MOUNTED_MELEE_RELEASE_GRACE_TICKS, aim);
-            applyMountedCombatPose(caster, aim);
         } else {
             applyRotation(caster, scope.aimYaw, scope.aimPitch);
             sendRotationPacket(minecraft, caster, scope.aimYaw, scope.aimPitch);
@@ -251,14 +258,14 @@ public final class SwivelAimBridge {
             return;
         }
 
-        AimRotation aim = readOrbitAim(cameraEntity);
+        boolean mounted = isMountedOnHorse(cameraEntity);
+        AimRotation aim = mounted ? readMountedOrbitAim(cameraEntity) : readOrbitAim(cameraEntity);
         if (aim == null) {
             return;
         }
 
-        if (isMountedOnHorse(cameraEntity)) {
+        if (mounted) {
             extendMountedCombatState(cameraEntity, MOUNTED_MELEE_RELEASE_GRACE_TICKS, aim);
-            applyMountedCombatPose(cameraEntity, aim);
             return;
         }
 
@@ -277,7 +284,7 @@ public final class SwivelAimBridge {
             return;
         }
 
-        AimRotation aim = readOrbitAim(rider);
+        AimRotation aim = readMountedOrbitAim(rider);
         if (aim == null) {
             return;
         }
@@ -288,12 +295,10 @@ public final class SwivelAimBridge {
         }
 
         MOUNTED_ATTACK_EXECUTION.set(new MountedAttackExecution(
-                rider, rider.getYRot(), rider.yRotO));
+                rider, rider.getYRot(), rider.getXRot(), rider.yRotO, rider.xRotO));
+        // Temporary yaw only for the synchronous attack calculation; camera pitch is untouched.
         rider.setYRot(aim.yaw());
-        rider.setXRot(aim.pitch());
         rider.yRotO = aim.yaw();
-        rider.xRotO = aim.pitch();
-        applyMountedCombatPose(rider, aim);
     }
 
     /** Restores the steering yaw immediately after the local attack has been evaluated. */
@@ -310,8 +315,9 @@ public final class SwivelAimBridge {
         }
 
         rider.setYRot(execution.originalYaw());
+        rider.setXRot(execution.originalPitch());
         rider.yRotO = execution.originalYawO();
-        // Keep the camera pitch and independent body/head yaw for the short attack animation.
+        rider.xRotO = execution.originalPitchO();
     }
 
     /** Aligns the rider for a melee/skill action without sending combat yaw to the mount. */
@@ -323,14 +329,13 @@ public final class SwivelAimBridge {
         }
 
         boolean mounted = isMountedOnHorse(cameraEntity);
-        AimRotation aim = readOrbitAim(cameraEntity);
+        AimRotation aim = mounted ? readMountedOrbitAim(cameraEntity) : readOrbitAim(cameraEntity);
         if (aim == null) {
             return;
         }
 
         if (mounted) {
             extendMountedCombatState(cameraEntity, MOUNTED_MELEE_RELEASE_GRACE_TICKS, aim);
-            applyMountedCombatPose(cameraEntity, aim);
         } else {
             applyRotation(cameraEntity, aim.yaw(), aim.pitch());
             sendRotationPacket(minecraft, cameraEntity, aim.yaw(), aim.pitch());
@@ -350,7 +355,7 @@ public final class SwivelAimBridge {
             return;
         }
 
-        if (isAimLockActive(minecraft)) {
+        if (isMountedCombatInputActive(minecraft)) {
             beginMountedCombatAction(player);
         }
     }
@@ -365,23 +370,16 @@ public final class SwivelAimBridge {
         }
 
         if (isMountedOnHorse(player)) {
-            if (isAimLockActive(minecraft)) {
-                AimRotation aim = readOrbitAim(player);
+            if (isMountedCombatInputActive(minecraft)) {
+                AimRotation aim = readMountedOrbitAim(player);
                 if (aim != null) {
                     extendMountedCombatState(player, MOUNTED_ACTION_RELEASE_GRACE_TICKS, aim);
-                    applyMountedCombatPose(player, aim);
                 }
                 return;
             }
 
-            if (updateMountedCombatState(player)) {
-                MountedCombatState state = mountedCombatState;
-                if (state != null && state.vehicle() == player.getVehicle()) {
-                    applyMountedCombatPose(
-                            player,
-                            new AimRotation(state.aimYaw(), state.aimPitch()));
-                }
-            }
+            // Allow the short release window to expire naturally; the model follows the horse.
+            updateMountedCombatState(player);
             return;
         }
 
@@ -418,7 +416,7 @@ public final class SwivelAimBridge {
         }
 
         if (isMountedOnHorse(player)) {
-            if (isAimLockActive(minecraft)) {
+            if (isMountedCombatInputActive(minecraft)) {
                 beginMountedCombatAction(player);
             }
             if (!isMountedCombatActive(player)) {
@@ -462,7 +460,24 @@ public final class SwivelAimBridge {
      * button alone, so the state survives short animation/release tails.
      */
     public static void beginMountedCombatAction(Entity rider) {
-        extendMountedCombatState(rider, MOUNTED_MELEE_RELEASE_GRACE_TICKS);
+        if (!isMountedOnHorse(rider)) {
+            return;
+        }
+        AimRotation aim = readMountedOrbitAim(rider);
+        if (aim != null) {
+            extendMountedCombatState(rider, MOUNTED_MELEE_RELEASE_GRACE_TICKS, aim);
+        }
+    }
+
+    /** Captures the initial bow/crossbow/trident aim before its first use-item packet. */
+    public static void beginMountedWeaponUse(Entity rider) {
+        if (!isMountedOnHorse(rider)) {
+            return;
+        }
+        AimRotation aim = readMountedOrbitAim(rider);
+        if (aim != null) {
+            extendMountedCombatState(rider, MOUNTED_ACTION_RELEASE_GRACE_TICKS, aim);
+        }
     }
 
     /** True while an attack, aimed weapon use, spell cast or its release animation owns the rider. */
@@ -480,8 +495,13 @@ public final class SwivelAimBridge {
         Minecraft minecraft = Minecraft.getInstance();
         Entity rider = minecraft.player;
         if (rider == null || !isMountedOnHorse(rider)
-                || !isMountedCombatActive(rider)
                 || MOUNTED_ACTION_PACKET_ROTATION.get() != null) {
+            return;
+        }
+        if (!isMountedCombatActive(rider) && isMountedCombatInputActive(minecraft)) {
+            beginMountedCombatAction(rider);
+        }
+        if (!isMountedCombatActive(rider)) {
             return;
         }
 
@@ -490,12 +510,15 @@ public final class SwivelAimBridge {
             return;
         }
 
+        AimRotation liveAim = readMountedOrbitAim(rider);
+        float actionYaw = liveAim != null ? liveAim.yaw() : state.aimYaw();
+        float actionPitch = liveAim != null ? liveAim.pitch() : state.aimPitch();
         MountedActionPacketRotation packetRotation = new MountedActionPacketRotation(
                 state.vehicle(),
                 state.vehicleYaw(),
                 state.vehiclePitch(),
-                state.aimYaw(),
-                state.aimPitch()
+                actionYaw,
+                actionPitch
         );
         MOUNTED_ACTION_PACKET_ROTATION.set(packetRotation);
         sendMountedActionRotation(packetRotation.aimYaw(), packetRotation.aimPitch());
@@ -551,7 +574,7 @@ public final class SwivelAimBridge {
     }
 
     private static void extendMountedCombatState(Entity rider, int graceTicks) {
-        AimRotation aim = readOrbitAim(rider);
+        AimRotation aim = readMountedOrbitAim(rider);
         extendMountedCombatState(rider, graceTicks, aim);
     }
 
@@ -559,13 +582,13 @@ public final class SwivelAimBridge {
             Entity rider, int graceTicks, AimRotation aim) {
         Minecraft minecraft = Minecraft.getInstance();
         if (rider == null || rider != minecraft.player || minecraft.screen != null
-                || !ModList.get().isLoaded("swivel")
-                || !isMountedOnHorse(rider)) {
+                || !isMountedOnHorse(rider) || aim == null
+                || !isOrbitThirdPersonActive(rider)) {
             return;
         }
 
-        float aimYaw = aim != null ? aim.yaw() : rider.getYRot();
-        float aimPitch = aim != null ? aim.pitch() : rider.getXRot();
+        float aimYaw = aim.yaw();
+        float aimPitch = aim.pitch();
         if (rider instanceof Player player) {
             MountedHorseCombatState.begin(player, graceTicks, aimYaw, aimPitch);
         }
@@ -600,20 +623,6 @@ public final class SwivelAimBridge {
         MountedCombatStatePayload.sendIfSupported();
     }
 
-    /** Updates only the rider model; entity yaw remains the horse's steering yaw. */
-    private static void applyMountedCombatPose(Entity rider, AimRotation aim) {
-        if (rider == null || aim == null) {
-            return;
-        }
-
-        rider.setXRot(aim.pitch());
-        rider.xRotO = aim.pitch();
-        if (rider instanceof LivingEntity living) {
-            living.setYBodyRot(aim.yaw());
-            living.setYHeadRot(aim.yaw());
-        }
-    }
-
     /**
      * Resolves the mounted action from real client state. This covers vanilla entity swings,
      * held bows/crossbows/tridents, Spell Engine hotbar casts, and RPG Series skill attacks.
@@ -623,8 +632,9 @@ public final class SwivelAimBridge {
         return player != null
                 && minecraft.screen == null
                 && isMountedOnHorse(player)
-                && ModList.get().isLoaded("swivel")
-                && isAimLockActive(minecraft);
+                && isOrbitThirdPersonActive(player)
+                // Match ShoulderSurfing: the attack button is active even when swinging into air.
+                && (minecraft.options.keyAttack.isDown() || isAimLockActive(minecraft));
     }
 
     private static boolean isAimedWeaponInUse(Entity entity) {
@@ -642,11 +652,10 @@ public final class SwivelAimBridge {
         Minecraft minecraft = Minecraft.getInstance();
         MountedCombatState current = mountedCombatState;
         if (rider == null || rider != minecraft.player || minecraft.screen != null
-                || !ModList.get().isLoaded("swivel")
-                || !isMountedOnHorse(rider)) {
-            if (current != null && (rider != minecraft.player
-                    || rider == null || rider.getVehicle() != current.vehicle())) {
-                mountedCombatState = null;
+                || !isMountedOnHorse(rider) || !isOrbitThirdPersonActive(rider)) {
+            mountedCombatState = null;
+            if (rider instanceof Player player) {
+                MountedHorseCombatState.clear(player);
             }
             return false;
         }
@@ -681,11 +690,9 @@ public final class SwivelAimBridge {
         }
 
         float yaw = state.vehicle().getYRot();
-        float pitch = state.vehicle().getXRot();
+        float pitch = rider.getXRot();
         rider.setYRot(yaw);
-        rider.setXRot(pitch);
         rider.yRotO = yaw;
-        rider.xRotO = pitch;
         if (rider instanceof LivingEntity living) {
             living.setYHeadRot(yaw);
             living.setYBodyRot(yaw);
@@ -707,7 +714,7 @@ public final class SwivelAimBridge {
             return false;
         }
 
-        if (rider == minecraft.player && isAimLockActive(minecraft)) {
+        if (rider == minecraft.player && isMountedCombatInputActive(minecraft)) {
             // Snapshot before Swivel's attempted horse rotation is allowed to overwrite it.
             beginMountedCombatAction(rider);
         }
@@ -908,16 +915,15 @@ public final class SwivelAimBridge {
             return original;
         }
 
-        beginMountedCombatAction(entity);
-        AimRotation aim = readOrbitAim(entity);
+        boolean mounted = isMountedOnHorse(entity);
+        AimRotation aim = mounted ? readMountedOrbitAim(entity) : readOrbitAim(entity);
         if (aim == null) {
             return original;
         }
 
         if (xAxis) {
-            if (isMountedOnHorse(entity)) {
+            if (mounted) {
                 extendMountedCombatState(entity, MOUNTED_MELEE_RELEASE_GRACE_TICKS, aim);
-                applyMountedCombatPose(entity, aim);
             } else {
                 applyRotation(entity, aim.yaw(), aim.pitch());
                 sendRotationPacket(minecraft, entity, aim.yaw(), aim.pitch());
@@ -987,6 +993,36 @@ public final class SwivelAimBridge {
 
         rememberParticleAim(entity, yaw, pitch);
         return new AimRotation(yaw, pitch);
+    }
+
+    /** True only when the rendered camera belongs to active Swivel Orbit in third person. */
+    private static boolean isOrbitThirdPersonActive(Entity entity) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (entity == null || entity != minecraft.player || minecraft.screen != null
+                || !ModList.get().isLoaded("swivel")
+                || minecraft.options.getCameraType().isFirstPerson()) {
+            return false;
+        }
+
+        var camera = minecraft.gameRenderer.getMainCamera();
+        if (!camera.isInitialized() || camera.getEntity() != entity) {
+            return false;
+        }
+
+        resolveApi();
+        Method active = activeMethod;
+        if (active == null) {
+            return false;
+        }
+        try {
+            return Boolean.TRUE.equals(active.invoke(null));
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return false;
+        }
+    }
+
+    private static AimRotation readMountedOrbitAim(Entity entity) {
+        return isOrbitThirdPersonActive(entity) ? readOrbitAim(entity) : null;
     }
 
     private static void rememberParticleAim(Entity entity, float yaw, float pitch) {

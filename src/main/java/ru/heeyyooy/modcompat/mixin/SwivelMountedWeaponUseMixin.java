@@ -20,7 +20,7 @@ public abstract class SwivelMountedWeaponUseMixin {
     )
     private void modcompat$beginMountedWeaponUse(InteractionHand hand, CallbackInfo ci) {
         LivingEntity entity = (LivingEntity) (Object) this;
-        if (!(entity instanceof Player player)) {
+        if (!(entity instanceof Player player) || !player.level().isClientSide) {
             return;
         }
 
@@ -28,7 +28,7 @@ public abstract class SwivelMountedWeaponUseMixin {
         if (animation == UseAnim.BOW
                 || animation == UseAnim.CROSSBOW
                 || animation == UseAnim.SPEAR) {
-            SwivelAimBridge.beginMountedCombatAction(player);
+            SwivelAimBridge.beginMountedWeaponUse(player);
         }
     }
 }

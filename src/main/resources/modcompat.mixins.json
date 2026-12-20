@@ -38,8 +38,6 @@
   },
   "mixins": [
     "SwivelMountedHorseAttackMixin",
-    "SwivelMountedCombatPlayerAttackStateMixin",
-    "SwivelMountedWeaponUseMixin",
-    "SwivelMountedPassengerRotationMixin"
+    "SwivelMountedWeaponUseMixin"
   ]
 }

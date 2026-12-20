@@ -31,7 +31,9 @@ public abstract class SwivelConnectionMovementMixin {
         if (packet instanceof ServerboundPlayerActionPacket actionPacket) {
             ServerboundPlayerActionPacket.Action action = actionPacket.getAction();
             if (action == ServerboundPlayerActionPacket.Action.DROP_ITEM
-                    || action == ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS) {
+                    || action == ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS
+                    || action == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
+                    || action == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK) {
                 SwivelAimBridge.alignPlayerToOrbitAim(Minecraft.getInstance().player);
                 SwivelAimBridge.beginMountedActionPacketRotation();
             } else if (action == ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM) {
@@ -76,7 +78,9 @@ public abstract class SwivelConnectionMovementMixin {
             ServerboundPlayerActionPacket.Action action = actionPacket.getAction();
             if (action == ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM
                     || action == ServerboundPlayerActionPacket.Action.DROP_ITEM
-                    || action == ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS) {
+                    || action == ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS
+                    || action == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
+                    || action == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK) {
                 SwivelAimBridge.endMountedActionPacketRotation();
             }
             return;

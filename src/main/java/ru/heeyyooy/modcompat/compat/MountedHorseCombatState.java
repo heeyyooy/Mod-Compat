@@ -142,6 +142,15 @@ public final class MountedHorseCombatState {
         }
     }
 
+    public static void clear(Player rider) {
+        if (rider == null) {
+            return;
+        }
+        synchronized (STATES) {
+            STATES.remove(key(rider));
+        }
+    }
+
     private static State getState(Player rider) {
         synchronized (STATES) {
             return STATES.get(key(rider));
@@ -154,11 +163,8 @@ public final class MountedHorseCombatState {
 
     private static void restoreRiderPose(Player rider, AbstractHorse horse, State state) {
         float yaw = horse.getYRot();
-        float pitch = horse.getXRot();
         rider.setYRot(yaw);
-        rider.setXRot(pitch);
         rider.yRotO = yaw;
-        rider.xRotO = pitch;
         if (rider instanceof LivingEntity living) {
             living.setYHeadRot(yaw);
             living.setYBodyRot(yaw);
