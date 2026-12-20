@@ -41,8 +41,12 @@ public final class MountedHorseCombatState {
         }
 
         State current = getState(rider);
-        float aimYaw = current != null ? current.aimYaw() : rider.getYRot();
-        float aimPitch = current != null ? current.aimPitch() : rider.getXRot();
+        boolean sameActiveHorse = current != null
+                && rider.getVehicle() instanceof AbstractHorse horse
+                && current.horseId().equals(horse.getUUID())
+                && rider.tickCount <= current.expiryTick();
+        float aimYaw = sameActiveHorse ? current.aimYaw() : rider.getYRot();
+        float aimPitch = sameActiveHorse ? current.aimPitch() : rider.getXRot();
         begin(rider, graceTicks, aimYaw, aimPitch);
     }
 
