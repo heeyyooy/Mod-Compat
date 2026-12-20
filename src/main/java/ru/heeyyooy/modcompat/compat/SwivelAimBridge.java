@@ -1456,8 +1456,13 @@ public final class SwivelAimBridge {
         float steeringYaw = getMountedSteeringYaw(rider);
         AimRotation liveAim = readMountedOrbitAim(rider);
         float combatAimYaw = liveAim != null ? liveAim.yaw() : state == null ? Float.NaN : state.aimYaw();
+        boolean steeringInputActive = isMountedSteeringInputActive(minecraft);
+        // Keep attack-only camera rotation out of horse control while idle. As soon as the
+        // rider presses a movement key, restore Swivel's normal mounted steering so the horse
+        // can turn and move during the attack/release window exactly as it does outside combat.
         boolean requestedAimYaw = stateActive && state != null
                 && state.vehicle() == entity
+                && !steeringInputActive
                 && Float.isFinite(combatAimYaw)
                 && Math.abs(net.minecraft.util.Mth.wrapDegrees(requestedYaw - combatAimYaw)) < 1.0F
                 && Math.abs(net.minecraft.util.Mth.wrapDegrees(steeringYaw - combatAimYaw)) >= 1.0F;
@@ -1472,7 +1477,7 @@ public final class SwivelAimBridge {
             LOGGER.info(
                     "[Mod Compat][Horse Steering] stage=HORSE_SET_Y_ROT_GATE tick={} "
                             + "decision={} reason={} requestedYaw={} currentHorseYaw={} "
-                            + "keys={} actionInputActive={} liveOrbitAimYaw={} steeringYaw={} savedCombatState={} horseMotion={} caller={}",
+                            + "keys={} actionInputActive={} steeringInputActive={} liveOrbitAimYaw={} steeringYaw={} savedCombatState={} horseMotion={} caller={}",
                     rider.tickCount,
                     preserve ? "CANCELLED" : "ALLOWED",
                     preserve ? "temporary_orbit_attack_aim_is_not_steering_heading" : "independent_steering_rotation_allowed",
@@ -1480,6 +1485,7 @@ public final class SwivelAimBridge {
                     entity.getYRot(),
                     describeControls(minecraft),
                     actionInputActive,
+                    steeringInputActive,
                     liveAim == null ? "n/a" : liveAim.yaw(),
                     steeringYaw,
                     describeCombatState(entity),
