@@ -219,6 +219,9 @@ public final class SwivelAimBridge {
         }
 
         boolean mountedCombat = updateMountedCombatState(player);
+        if (mountedCombat && isMountedCombatInputActive(minecraft)) {
+            MountedCombatStatePayload.sendIfSupported();
+        }
         if (!mountedCombat && !isAimLockActive(minecraft)) {
             return;
         }
@@ -266,6 +269,7 @@ public final class SwivelAimBridge {
      */
     public static void beginMountedCombatAction(Entity rider) {
         extendMountedCombatState(rider, MOUNTED_MELEE_RELEASE_GRACE_TICKS);
+        MountedCombatStatePayload.sendIfSupported();
     }
 
     /** True while an attack, aimed weapon use, spell cast or its release animation owns the rider. */
