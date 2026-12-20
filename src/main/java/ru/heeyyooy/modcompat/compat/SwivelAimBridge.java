@@ -73,7 +73,20 @@ public final class SwivelAimBridge {
     private record MountedAttackExecution(Entity player, float originalYaw, float originalYawO) {
     }
 
+    private record MountedActionPacketRotation(
+            Entity vehicle,
+            float vehicleYaw,
+            float vehiclePitch,
+            float aimYaw,
+            float aimPitch
+    ) {
+    }
+
     private static final ThreadLocal<MountedAttackExecution> MOUNTED_ATTACK_EXECUTION =
+            new ThreadLocal<>();
+    private static final ThreadLocal<MountedActionPacketRotation> MOUNTED_ACTION_PACKET_ROTATION =
+            new ThreadLocal<>();
+    private static final ThreadLocal<Boolean> SENDING_MOUNTED_ACTION_ROTATION =
             new ThreadLocal<>();
 
     public static void beginPickupAction() {
@@ -362,6 +375,10 @@ public final class SwivelAimBridge {
      * the crosshair, but the server must continue receiving the mount's actual heading.
      */
     public static void alignMovementPacket(ServerboundMovePlayerPacket packet) {
+        if (Boolean.TRUE.equals(SENDING_MOUNTED_ACTION_ROTATION.get())) {
+            return;
+        }
+
         Minecraft minecraft = Minecraft.getInstance();
         if (packet == null || minecraft.screen != null || !packet.hasRotation()) {
             return;
@@ -423,6 +440,70 @@ public final class SwivelAimBridge {
     /** True while an attack, aimed weapon use, spell cast or its release animation owns the rider. */
     public static boolean isMountedCombatActive(Entity rider) {
         return updateMountedCombatState(rider);
+    }
+
+    /**
+     * Sends the Orbit angle immediately before an attack/use-release packet, then restores
+     * the saved horse heading after that action packet has been queued. The three packets stay
+     * ordered on the same connection, so the server handles the action with aim rotation but
+     * ticks the horse with its original steering rotation.
+     */
+    public static void beginMountedActionPacketRotation() {
+        Minecraft minecraft = Minecraft.getInstance();
+        Entity rider = minecraft.player;
+        if (rider == null || !isMountedOnHorse(rider)
+                || !isMountedCombatActive(rider)
+                || MOUNTED_ACTION_PACKET_ROTATION.get() != null) {
+            return;
+        }
+
+        MountedCombatState state = mountedCombatState;
+        if (state == null || state.vehicle() != rider.getVehicle()) {
+            return;
+        }
+
+        MountedActionPacketRotation packetRotation = new MountedActionPacketRotation(
+                state.vehicle(),
+                state.vehicleYaw(),
+                state.vehiclePitch(),
+                state.aimYaw(),
+                state.aimPitch()
+        );
+        MOUNTED_ACTION_PACKET_ROTATION.set(packetRotation);
+        sendMountedActionRotation(packetRotation.aimYaw(), packetRotation.aimPitch());
+    }
+
+    /** Completes the packet sandwich by restoring the horse's steering angle. */
+    public static void endMountedActionPacketRotation() {
+        MountedActionPacketRotation packetRotation = MOUNTED_ACTION_PACKET_ROTATION.get();
+        if (packetRotation == null) {
+            return;
+        }
+
+        MOUNTED_ACTION_PACKET_ROTATION.remove();
+        sendMountedActionRotation(
+                packetRotation.vehicleYaw(),
+                packetRotation.vehiclePitch()
+        );
+    }
+
+    public static boolean isSendingMountedActionRotationPacket() {
+        return Boolean.TRUE.equals(SENDING_MOUNTED_ACTION_ROTATION.get());
+    }
+
+    private static void sendMountedActionRotation(float yaw, float pitch) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Entity player = minecraft.player;
+        if (player == null) {
+            return;
+        }
+
+        SENDING_MOUNTED_ACTION_ROTATION.set(Boolean.TRUE);
+        try {
+            sendRotationPacket(minecraft, player, yaw, pitch);
+        } finally {
+            SENDING_MOUNTED_ACTION_ROTATION.remove();
+        }
     }
 
     /**
