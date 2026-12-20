@@ -22,7 +22,7 @@ public abstract class SwivelPlayerAttackMixin {
             SwivelAimBridge.logAttackTarget("PLAYER_ATTACK_BEFORE_AIM", player, target);
             SwivelAimBridge.beginMountedAttackExecution(player);
             SwivelAimBridge.logAttackTarget("PLAYER_ATTACK_WITH_AIM", player, target);
-        } else
+        } else {
             SwivelAimBridge.alignPlayerToMountedCombatAim(player);
         }
     }
