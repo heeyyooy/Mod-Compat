@@ -593,6 +593,10 @@ public final class SwivelAimBridge {
                 aimPitch,
                 Math.max(current.expiryTick(), rider.tickCount + graceTicks)
         );
+
+        // The server must also hold the mount heading: it may tick between the aim and
+        // restore rotation packets sent around the actual attack/use action.
+        MountedCombatStatePayload.sendIfSupported();
     }
 
     /** Updates only the rider model; entity yaw remains the horse's steering yaw. */
