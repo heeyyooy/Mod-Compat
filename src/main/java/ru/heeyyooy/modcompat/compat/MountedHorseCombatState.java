@@ -74,7 +74,7 @@ public final class MountedHorseCombatState {
                         horse.getUUID(),
                         horse.getYRot(),
                         horse.getXRot(),
-                        true,
+                        false,
                         aimYaw,
                         aimPitch,
                         expiry
@@ -87,7 +87,7 @@ public final class MountedHorseCombatState {
                     current.horseId(),
                     current.headingLocked() ? current.horseYaw() : horse.getYRot(),
                     current.headingLocked() ? current.horsePitch() : horse.getXRot(),
-                    true,
+                    false,
                     aimYaw,
                     aimPitch,
                     Math.max(current.expiryTick(), expiry)
