@@ -25,6 +25,7 @@ public abstract class SwivelOrbitAttackDiagnosticsMixin {
 
     @Inject(method = "startAttack()Z", at = @At("RETURN"), require = 0)
     private void modcompat$logAttackInputResult(CallbackInfoReturnable<Boolean> cir) {
+        SwivelAimBridge.restoreMountedSteeringAfterAttackInput();
         SwivelAimBridge.logAttackInputResult(cir.getReturnValue());
     }
 }

@@ -51,6 +51,10 @@ public final class SwivelAimBridge {
     private static final int MOUNTED_MELEE_RELEASE_GRACE_TICKS = 8;
     private static volatile MountedCombatState mountedCombatState;
     private static boolean mountedHorseHeadingLocked;
+    private static volatile Entity mountedSteeringVehicle;
+    private static volatile float mountedSteeringYaw;
+    private static volatile float mountedSteeringPitch;
+    private static volatile boolean mountedSteeringCaptured;
     private static int lastSteeringSnapshotTick = Integer.MIN_VALUE;
     private static int lastHorseYawWriteLogTick = Integer.MIN_VALUE;
     private static int lastMovementPacketLogTick = Integer.MIN_VALUE;
@@ -734,12 +738,13 @@ public final class SwivelAimBridge {
             return;
         }
 
+        updateMountedSteeringRotation(rider, true);
         extendMountedCombatState(rider, MOUNTED_MELEE_RELEASE_GRACE_TICKS, aim);
         if (MOUNTED_ATTACK_EXECUTION.get() != null) {
             return;
         }
 
-        float steeringYaw = rider.getVehicle().getYRot();
+        float steeringYaw = getMountedSteeringYaw(rider);
         MOUNTED_ATTACK_EXECUTION.set(new MountedAttackExecution(
                 rider, steeringYaw, rider.getXRot(), steeringYaw, rider.xRotO));
         // Expose Orbit aim only during the synchronous attack calculation. Restore the horse's
@@ -761,11 +766,14 @@ public final class SwivelAimBridge {
             return;
         }
 
-        float steeringYaw = rider.getVehicle().getYRot();
+        float steeringYaw = getMountedSteeringYaw(rider);
         rider.setYRot(steeringYaw);
         rider.setXRot(execution.originalPitch());
         rider.yRotO = steeringYaw;
         rider.xRotO = execution.originalPitchO();
+        if (rider instanceof LivingEntity living) {
+            living.setYBodyRot(steeringYaw);
+        }
         LOGGER.info(
                 "[Mod Compat][Horse Steering] stage=ATTACK_STEERING_RESTORED tick={} "
                         + "restoredYaw={} horseYaw={} attackAimWasTemporarilyApplied=true",
@@ -814,12 +822,134 @@ public final class SwivelAimBridge {
         if (actionInputActive) {
             beginMountedCombatAction(player);
         }
-        // Keep the captured heading through the short release grace. Expiration restores the
-        // rider to the live horse heading before ordinary steering is allowed to resume.
         boolean combatStateActive = isMountedCombatActive(player);
+        updateMountedSteeringRotation(player, combatStateActive);
         if (actionInputActive || (combatStateActive && isMountedSteeringInputActive(minecraft))) {
             logMountedSteeringSnapshot("CLIENT_TICK_PRE_BEFORE_HORSE_CONTROL", player);
         }
+    }
+
+    /**
+     * Remembers the rider yaw that represents movement steering, not the temporary Orbit aim.
+     * Swivel deliberately turns the rider toward the crosshair when attacking, so that yaw must
+     * not become the horse's steering target.
+     */
+    private static void updateMountedSteeringRotation(Entity rider, boolean combatWindowActive) {
+        if (rider == null || !isMountedOnHorse(rider)) {
+            resetMountedSteeringRotation();
+            return;
+        }
+
+        Entity vehicle = rider.getVehicle();
+        AimRotation aim = readMountedOrbitAim(rider);
+        if (!mountedSteeringCaptured || mountedSteeringVehicle != vehicle) {
+            mountedSteeringVehicle = vehicle;
+            mountedSteeringYaw = vehicle.getYRot();
+            mountedSteeringPitch = vehicle.getXRot();
+            mountedSteeringCaptured = true;
+        }
+
+        float riderYaw = rider.getYRot();
+        float riderPitch = rider.getXRot();
+        boolean riderYawIsAim = aim != null
+                && Math.abs(net.minecraft.util.Mth.wrapDegrees(riderYaw - aim.yaw())) < 1.0F;
+        boolean riderPitchIsAim = aim != null
+                && Math.abs(riderPitch - aim.pitch()) < 1.0F;
+
+        // Outside combat, the rider yaw is the normal Swivel movement heading. During combat,
+        // update it only when it is not the attack aim (for example, a normal steering change).
+        if (!combatWindowActive || !riderYawIsAim) {
+            mountedSteeringYaw = riderYaw;
+        }
+        if (!combatWindowActive || !riderPitchIsAim) {
+            mountedSteeringPitch = riderPitch;
+        }
+    }
+
+    private static float getMountedSteeringYaw(Entity rider) {
+        if (rider == null || !isMountedOnHorse(rider)) {
+            return rider == null ? 0.0F : rider.getYRot();
+        }
+        if (!mountedSteeringCaptured || mountedSteeringVehicle != rider.getVehicle()) {
+            mountedSteeringVehicle = rider.getVehicle();
+            mountedSteeringYaw = rider.getVehicle().getYRot();
+            mountedSteeringPitch = rider.getVehicle().getXRot();
+            mountedSteeringCaptured = true;
+        }
+        return mountedSteeringYaw;
+    }
+
+    private static float getMountedSteeringPitch(Entity rider) {
+        if (rider == null || !isMountedOnHorse(rider)) {
+            return rider == null ? 0.0F : rider.getXRot();
+        }
+        getMountedSteeringYaw(rider);
+        return mountedSteeringPitch;
+    }
+
+    private static void resetMountedSteeringRotation() {
+        mountedSteeringVehicle = null;
+        mountedSteeringCaptured = false;
+        mountedSteeringYaw = 0.0F;
+        mountedSteeringPitch = 0.0F;
+    }
+
+    /**
+     * Restores the entity yaw used by vanilla horse control after Swivel temporarily points the
+     * rider at the attack target. Head yaw may continue to track the Orbit camera independently.
+     */
+    private static void restoreMountedSteeringPose(Entity rider, String stage, boolean sendPacket) {
+        if (rider == null || rider != Minecraft.getInstance().player || !isMountedOnHorse(rider)) {
+            return;
+        }
+
+        float steeringYaw = getMountedSteeringYaw(rider);
+        float steeringPitch = getMountedSteeringPitch(rider);
+        AimRotation aim = readMountedOrbitAim(rider);
+        rider.setYRot(steeringYaw);
+        rider.yRotO = steeringYaw;
+        if (rider instanceof LivingEntity living) {
+            living.setYBodyRot(steeringYaw);
+            if (aim != null) {
+                living.setYHeadRot(aim.yaw());
+            }
+        }
+
+        if (sendPacket) {
+            sendRotationPacket(Minecraft.getInstance(), rider, steeringYaw, steeringPitch);
+        }
+        LOGGER.info(
+                "[Mod Compat][Horse Steering] stage={} tick={} steeringYaw={} steeringPitch={} "
+                        + "aimYaw={} horseYaw={} keys={} packetSent={}",
+                stage,
+                rider.tickCount,
+                steeringYaw,
+                steeringPitch,
+                aim == null ? "n/a" : aim.yaw(),
+                rider.getVehicle().getYRot(),
+                describeControls(Minecraft.getInstance()),
+                sendPacket
+        );
+    }
+
+    /**
+     * startAttack can rotate the rider toward the crosshair even when no entity is hit.
+     * Restore the independently captured steering yaw as soon as the click handler returns.
+     */
+    public static void restoreMountedSteeringAfterAttackInput() {
+        Minecraft minecraft = Minecraft.getInstance();
+        Entity rider = minecraft.player;
+        if (rider == null || !isMountedOnHorse(rider)
+                || !ModList.get().isLoaded("swivel")) {
+            return;
+        }
+
+        boolean combatActive = updateMountedCombatState(rider);
+        if (!combatActive) {
+            return;
+        }
+        updateMountedSteeringRotation(rider, true);
+        restoreMountedSteeringPose(rider, "START_ATTACK_STEERING_RESTORED", true);
     }
 
     /**
@@ -882,21 +1012,30 @@ public final class SwivelAimBridge {
         }
 
         if (isMountedOnHorse(player)) {
-            if (isMountedCombatInputActive(minecraft)) {
+            boolean actionInputActive = isMountedCombatInputActive(minecraft);
+            if (actionInputActive) {
                 AimRotation aim = readMountedOrbitAim(player);
                 if (aim != null) {
                     extendMountedCombatState(player, MOUNTED_ACTION_RELEASE_GRACE_TICKS, aim);
                 }
-                logMountedSteeringSnapshot("LOCAL_PLAYER_TICK_DURING_ATTACK", player);
-                return;
             }
 
-            // Do not unlock the horse at mouse-button release: Swivel has just rotated the
-            // rider toward the attack target. Keep the saved mount heading during the grace
-            // window; updateMountedCombatState restores the rider to the horse before unlock.
-            boolean combatStateActive = updateMountedCombatState(player);
-            if (combatStateActive && isMountedSteeringInputActive(minecraft)) {
-                logMountedSteeringSnapshot("LOCAL_PLAYER_TICK_RELEASE_GRACE", player);
+            boolean combatStateActive = actionInputActive || updateMountedCombatState(player);
+            if (combatStateActive) {
+                updateMountedSteeringRotation(player, true);
+                restoreMountedSteeringPose(
+                        player,
+                        actionInputActive ? "LOCAL_PLAYER_TICK_DURING_ATTACK" : "LOCAL_PLAYER_TICK_RELEASE_GRACE",
+                        false
+                );
+                if (actionInputActive || isMountedSteeringInputActive(minecraft)) {
+                    logMountedSteeringSnapshot(
+                            actionInputActive ? "LOCAL_PLAYER_TICK_DURING_ATTACK" : "LOCAL_PLAYER_TICK_RELEASE_GRACE",
+                            player
+                    );
+                }
+            } else {
+                resetMountedSteeringRotation();
             }
             return;
         }
@@ -950,8 +1089,9 @@ public final class SwivelAimBridge {
                     (SwivelServerboundMovementPacketAccessor) (Object) packet;
             float packetYawBefore = accessor.modcompat$getYRot();
             float packetPitchBefore = accessor.modcompat$getXRot();
-            float yaw = player.getVehicle().getYRot();
-            float pitch = player.getVehicle().getXRot();
+            updateMountedSteeringRotation(player, true);
+            float yaw = getMountedSteeringYaw(player);
+            float pitch = getMountedSteeringPitch(player);
             accessor.modcompat$setYRot(yaw);
             accessor.modcompat$setXRot(pitch);
             if (lastMovementPacketLogTick == Integer.MIN_VALUE
@@ -962,7 +1102,7 @@ public final class SwivelAimBridge {
                         "[Mod Compat][Horse Steering] stage=MOVEMENT_PACKET_REWRITE tick={} "
                                 + "keys={} packetBefore=({}, {}) packetAfter=({}, {}) "
                                 + "liveHorseRot=({}, {}) savedCombatState={} horseMotion={} "
-                                + "explanation=movement_packet_rotation_replaced_with_live_steering_heading",
+                                + "explanation=movement_packet_rotation_replaced_with_captured_rider_steering_heading",
                         player.tickCount,
                         describeControls(minecraft),
                         packetYawBefore, packetPitchBefore,
@@ -1051,15 +1191,16 @@ public final class SwivelAimBridge {
             return;
         }
 
+        updateMountedSteeringRotation(rider, true);
         AimRotation liveAim = readMountedOrbitAim(rider);
         float actionYaw = liveAim != null ? liveAim.yaw() : state.aimYaw();
         float actionPitch = liveAim != null ? liveAim.pitch() : state.aimPitch();
-        // Capture the current steering rotation at packet time, not the heading that was
-        // present when the attack/grace state first began.
+        // Send aim only around the action packet, then restore the rider's independently
+        // captured steering yaw so the server can keep turning the horse normally.
         MountedActionPacketRotation packetRotation = new MountedActionPacketRotation(
                 state.vehicle(),
-                state.vehicle().getYRot(),
-                state.vehicle().getXRot(),
+                getMountedSteeringYaw(rider),
+                getMountedSteeringPitch(rider),
                 actionYaw,
                 actionPitch
         );
@@ -1275,6 +1416,7 @@ public final class SwivelAimBridge {
             living.setYBodyRot(yaw);
         }
         sendRotationPacket(Minecraft.getInstance(), rider, yaw, pitch);
+        resetMountedSteeringRotation();
         LOGGER.info(
                 "[Mod Compat][Horse Steering] stage=RIDER_POSE_RESTORED tick={} "
                         + "restoredYaw={} horseYaw={} previousAimYaw={} expiryTick={} "
@@ -1309,9 +1451,11 @@ public final class SwivelAimBridge {
         MountedCombatState state = mountedCombatState;
         // Reject only a direct write of the temporary attack aim. All other yaw changes,
         // including normal movement steering, remain available while attacking.
+        float steeringYaw = getMountedSteeringYaw(rider);
         boolean requestedAimYaw = stateActive && state != null
                 && state.vehicle() == entity
-                && Math.abs(net.minecraft.util.Mth.wrapDegrees(requestedYaw - state.aimYaw())) < 0.5F;
+                && Math.abs(net.minecraft.util.Mth.wrapDegrees(requestedYaw - state.aimYaw())) < 0.5F
+                && Math.abs(net.minecraft.util.Mth.wrapDegrees(steeringYaw - state.aimYaw())) >= 1.0F;
         boolean preserve = requestedAimYaw;
         boolean shouldLogYawGate = preserve
                 ? lastHorseYawWriteLogTick != rider.tickCount
@@ -1326,7 +1470,7 @@ public final class SwivelAimBridge {
                             + "keys={} actionInputActive={} savedCombatState={} horseMotion={} caller={}",
                     rider.tickCount,
                     preserve ? "CANCELLED" : "ALLOWED",
-                    preserve ? "temporary_orbit_attack_aim_is_not_steering_heading" : "normal_steering_rotation_allowed",
+                    preserve ? "temporary_orbit_attack_aim_is_not_steering_heading" : "independent_steering_rotation_allowed",
                     requestedYaw,
                     entity.getYRot(),
                     describeControls(minecraft),
