@@ -70,6 +70,12 @@ public final class SwivelAimBridge {
     private record AimRotation(float yaw, float pitch) {
     }
 
+    private record MountedAttackExecution(Entity player, float originalYaw, float originalYawO) {
+    }
+
+    private static final ThreadLocal<MountedAttackExecution> MOUNTED_ATTACK_EXECUTION =
+            new ThreadLocal<>();
+
     public static void beginPickupAction() {
         PICKUP_ACTION.set(Boolean.TRUE);
     }
@@ -217,6 +223,54 @@ public final class SwivelAimBridge {
 
         applyRotation(cameraEntity, aim.yaw(), aim.pitch());
         sendRotationPacket(minecraft, cameraEntity, aim.yaw(), aim.pitch());
+    }
+
+    /**
+     * Temporarily exposes the Orbit yaw to the local Player.attack calculation only.
+     * The yaw is restored before the next vehicle tick; the visible body/head keep the aim pose.
+     */
+    public static void beginMountedAttackExecution(Entity rider) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (rider == null || rider != minecraft.player || !isMountedOnHorse(rider)
+                || !ModList.get().isLoaded("swivel")) {
+            return;
+        }
+
+        AimRotation aim = readOrbitAim(rider);
+        if (aim == null) {
+            return;
+        }
+
+        extendMountedCombatState(rider, MOUNTED_MELEE_RELEASE_GRACE_TICKS, aim);
+        if (MOUNTED_ATTACK_EXECUTION.get() != null) {
+            return;
+        }
+
+        MOUNTED_ATTACK_EXECUTION.set(new MountedAttackExecution(
+                rider, rider.getYRot(), rider.yRotO));
+        rider.setYRot(aim.yaw());
+        rider.setXRot(aim.pitch());
+        rider.yRotO = aim.yaw();
+        rider.xRotO = aim.pitch();
+        applyMountedCombatPose(rider, aim);
+    }
+
+    /** Restores the steering yaw immediately after the local attack has been evaluated. */
+    public static void endMountedAttackExecution(Entity rider) {
+        MountedAttackExecution execution = MOUNTED_ATTACK_EXECUTION.get();
+        if (execution == null || execution.player() != rider) {
+            return;
+        }
+        MOUNTED_ATTACK_EXECUTION.remove();
+
+        if (rider == null || rider != Minecraft.getInstance().player
+                || !isMountedOnHorse(rider)) {
+            return;
+        }
+
+        rider.setYRot(execution.originalYaw());
+        rider.yRotO = execution.originalYawO();
+        // Keep the camera pitch and independent body/head yaw for the short attack animation.
     }
 
     /** Aligns the rider for a melee/skill action without sending combat yaw to the mount. */
