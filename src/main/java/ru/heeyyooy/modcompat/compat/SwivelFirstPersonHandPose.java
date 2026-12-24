@@ -33,22 +33,14 @@ public final class SwivelFirstPersonHandPose {
             return false;
         }
 
-        var look = camera.getLookVector();
-        double horizontal = Math.sqrt(look.x * look.x + look.z * look.z);
-        float cameraPitch = (float) -Math.toDegrees(Math.atan2(look.y, horizontal));
-        float cameraYaw = (float) (Math.toDegrees(Math.atan2(look.z, look.x)) - 90.0F);
-
         float bodyYaw = player.getViewYRot(partialTick);
         float bodyPitch = player.getViewXRot(partialTick);
-        if (!Float.isFinite(cameraYaw) || !Float.isFinite(cameraPitch)
-                || !Float.isFinite(bodyYaw) || !Float.isFinite(bodyPitch)) {
+        if (!Float.isFinite(bodyYaw) || !Float.isFinite(bodyPitch)) {
             return false;
         }
 
-        Quaternionf cameraRotation = new Quaternionf().rotationYXZ(
-                (float) Math.toRadians(-cameraYaw - 180.0F),
-                (float) Math.toRadians(-cameraPitch),
-                0.0F);
+        // Camera.rotation() includes the exact orientation Swivel applied, including any roll.
+        Quaternionf cameraRotation = new Quaternionf(camera.rotation());
         Quaternionf bodyRotation = new Quaternionf().rotationYXZ(
                 (float) Math.toRadians(-bodyYaw - 180.0F),
                 (float) Math.toRadians(-bodyPitch),
