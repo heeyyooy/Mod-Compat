@@ -121,7 +121,7 @@ MIT.
 
 ## Интеграции
 
-- **BetterGrassify Reforged 1.8.8 + Ecliptic Seasons 0.15.6.2** — учитывает сезонный снег Ecliptic как соседний слой снега для BetterGrassify. Проверка соблюдает режимы `LAMBDA` / `OPTIFINE` и настройку включённого слоя `snow`; ограничение Ecliptic по яркости обходится только на время этого запроса. Ecliptic Seasons MultiMod Patch 0.32.2 остаётся необязательным.
+- **BetterGrassify Reforged 1.8.8 + Ecliptic Seasons 0.15.6.2** — учитывает сезонный снег Ecliptic как соседний слой снега для BetterGrassify. Интеграция отключена, если Better Snow установлен в `OFF` или слой `snow` убран из списка. Любой соседний блок с сезонным снегом Ecliptic запускает ghost-слой BetterGrassify независимо от правила количества соседей `LAMBDA`; ограничение Ecliptic по яркости обходится только на время проверки. Ecliptic Seasons MultiMod Patch 0.32.2 остаётся необязательным.
 - **Swivel + Spatial GUI** — скрывает прицел Orbit Camera в 3D-интерфейсах.
 - **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — отключает Orbit Camera и полностью исключает Spatial GUI при езде на драконе. Инвентарь, рецепты EMI, QuestLog и любые другие интерфейсы открываются в обычном 2D.
 - **Swivel + Interactic Renewed** — исправляет наведение и подбор выброшенных предметов одним нажатием ПКМ при использовании Orbit Camera.
