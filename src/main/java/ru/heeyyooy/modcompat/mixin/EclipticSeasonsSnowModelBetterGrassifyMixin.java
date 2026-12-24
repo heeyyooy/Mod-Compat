@@ -1,74 +1,63 @@
 package ru.heeyyooy.modcompat.mixin;
 
-import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.logging.LogUtils;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.heeyyooy.modcompat.compat.BetterGrassifyEclipticSnowCompat;
 import ru.heeyyooy.modcompat.compat.EclipticGrassSnowSideModel;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 /**
- * Applies BetterGrassify's snow-side texture to Ecliptic's seasonal grass
- * model at both renderer hand-off points in Ecliptic 0.15.6.2.
+ * Replaces the horizontal face textures on Ecliptic's selected seasonal
+ * snowy-grass model before the renderer receives or caches that model.
  */
 @Pseudo
-@Mixin(targets = "com.teamtea.eclipticseasons.client.render.SnowRenderer", remap = false)
+@Mixin(targets = "com.teamtea.eclipticseasons.client.core.ExtraModelManager", remap = false)
 public abstract class EclipticSeasonsSnowModelBetterGrassifyMixin {
-    private static final String RENDER_SNOWY_BLOCK =
-            "renderSnowyBlock(Lnet/minecraft/client/resources/model/BakedModel;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/chunk/RenderChunkRegion;Lnet/minecraft/util/RandomSource;JLnet/minecraft/client/renderer/RenderType;Lnet/neoforged/neoforge/client/model/data/ModelData;)V";
+    private static final Logger MODCOMPAT_LOGGER = LogUtils.getLogger();
+    private static final AtomicBoolean MODCOMPAT_REPLACEMENT_LOGGED = new AtomicBoolean();
 
-    @ModifyArg(
-            method = RENDER_SNOWY_BLOCK,
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lcom/teamtea/eclipticseasons/compat/fabric_renderer_indigo/FabricRender;render(Lnet/minecraft/client/renderer/chunk/RenderChunkRegion;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/client/resources/model/BakedModel;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/neoforged/neoforge/client/model/data/ModelData;Lnet/minecraft/client/renderer/RenderType;)Z",
-                    remap = false
-            ),
-            index = 3,
+    @Inject(
+            method = "getSnowyModel(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;II)Lnet/minecraft/client/resources/model/BakedModel;",
+            at = @At("RETURN"),
+            cancellable = true,
             remap = false,
             require = 1
     )
-    private static BakedModel modcompat$addBetterGrassifySnowSidesToIndigo(
-            BakedModel originalModel,
-            @Local(argsOnly = true) BlockState state
+    private static void modcompat$addBetterGrassifySnowSides(
+            BlockState state,
+            BlockState snowState,
+            int flag,
+            int offset,
+            CallbackInfoReturnable<BakedModel> cir
     ) {
-        return modcompat$wrapSeasonalGrassModel(originalModel, state);
-    }
+        if (state == null || !state.is(Blocks.GRASS_BLOCK)) {
+            return;
+        }
 
-    @ModifyArg(
-            method = RENDER_SNOWY_BLOCK,
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;tesselateBlock(Lnet/minecraft/world/level/BlockAndTintGetter;Lnet/minecraft/client/resources/model/BakedModel;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;ZLnet/minecraft/util/RandomSource;JILnet/neoforged/neoforge/client/model/data/ModelData;Lnet/minecraft/client/renderer/RenderType;)V",
-                    remap = true
-            ),
-            index = 1,
-            remap = false,
-            require = 1
-    )
-    private static BakedModel modcompat$addBetterGrassifySnowSidesToVanilla(
-            BakedModel originalModel,
-            @Local(argsOnly = true) BlockState state
-    ) {
-        return modcompat$wrapSeasonalGrassModel(originalModel, state);
-    }
-
-    private static BakedModel modcompat$wrapSeasonalGrassModel(BakedModel originalModel, BlockState state) {
-        if (state == null || !state.is(Blocks.GRASS_BLOCK)
+        BakedModel seasonalModel = cir.getReturnValue();
+        if (seasonalModel == null
                 || !BetterGrassifyEclipticSnowCompat.shouldApplyBetterGrassifySnowSides(state)) {
-            return originalModel;
+            return;
         }
 
         TextureAtlasSprite snowSprite = BetterGrassifyEclipticSnowCompat.getBetterGrassifySnowSprite();
         if (snowSprite == null) {
-            return originalModel;
+            return;
         }
 
-        return new EclipticGrassSnowSideModel(originalModel, snowSprite);
+        cir.setReturnValue(new EclipticGrassSnowSideModel(seasonalModel, snowSprite));
+        if (MODCOMPAT_REPLACEMENT_LOGGED.compareAndSet(false, true)) {
+            MODCOMPAT_LOGGER.info("[Mod Compat] Wrapped Ecliptic's cached seasonal grass snow model with BetterGrassify side snow.");
+        }
     }
 }
