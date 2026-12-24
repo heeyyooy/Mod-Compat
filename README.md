@@ -4,7 +4,7 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 
 ## Integrations
 
-- **BetterGrassify Reforged 1.8.8 + Ecliptic Seasons 0.15.6.2** — treats an adjacent Ecliptic seasonal-snow overlay as a virtual vanilla snow neighbor for BetterGrassify. The bridge is disabled when Better Snow is `OFF` or `snow` is not enabled. It bypasses Ecliptic's near-light cutoff only during this query and leaves BetterGrassify's native surface geometry, support, whitelist and exclusion checks unchanged. Ecliptic Seasons MultiMod Patch 0.32.2 is optional.
+- **BetterGrassify Reforged 1.8.8 + Ecliptic Seasons 0.15.6.2** — keeps Ecliptic's snowy grass-block model and snow-covered top intact while slightly recessing only its horizontal side faces when BetterGrassify's native Better Snow checks say a side overlay will be rendered. BetterGrassify's overlay therefore sits in front of Ecliptic's snowy side texture, while transparent parts continue to show the Ecliptic texture underneath. No virtual snow neighbors or world block changes are introduced. The adjustment is inactive unless both mods are loaded, BetterGrassify is going to render its snow overlay, and Ecliptic reports seasonal snow at that grass block. Ecliptic's near-light cutoff is bypassed only during that seasonal-snow check. Ecliptic Seasons MultiMod Patch 0.32.2 is optional.
 - **Swivel + Spatial GUI** — hides the Orbit Camera crosshair in 3D interfaces.
 - **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — disables Orbit Camera and bypasses Spatial GUI for every screen while riding a FAUNA mount. Inventories, EMI recipe pages, QuestLog and other mod screens all stay in normal 2D.
 - **Swivel + Interactic Renewed** — fixes aiming and one-click pickup of dropped items with Orbit Camera.
@@ -121,7 +121,7 @@ MIT.
 
 ## Интеграции
 
-- **BetterGrassify Reforged 1.8.8 + Ecliptic Seasons 0.15.6.2** — учитывает соседний визуальный снег Ecliptic как виртуального соседа с ванильным слоем снега. Интеграция отключена, если Better Snow установлен в `OFF` или слой `snow` убран из списка. Ограничение Ecliptic по яркости обходится только во время этой проверки. Штатные проверки BetterGrassify для геометрии поверхности, опоры, whitelist и исключений не изменяются. Ecliptic Seasons MultiMod Patch 0.32.2 остаётся необязательным.
+- **BetterGrassify Reforged 1.8.8 + Ecliptic Seasons 0.15.6.2** — сохраняет снежную модель дёрна и верхний снег Ecliptic Seasons. Когда штатные проверки BetterGrassify подтверждают, что на этом блоке будет боковое снежное наложение, боковые грани модели Ecliptic слегка сдвигаются внутрь: наложение BetterGrassify оказывается снаружи, а прозрачные участки его текстуры показывают снежную текстуру Ecliptic под ней. Виртуальные снежные соседи не создаются, состояние блоков мира не меняется. Поправка срабатывает только при наличии обоих модов, активном наложении BetterGrassify и сезонном снеге Ecliptic на этом дёрне. Ограничение Ecliptic по яркости обходится только во время проверки сезонного снега. Ecliptic Seasons MultiMod Patch 0.32.2 остаётся необязательным.
 - **Swivel + Spatial GUI** — скрывает прицел Orbit Camera в 3D-интерфейсах.
 - **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — отключает Orbit Camera и полностью исключает Spatial GUI при езде на драконе. Инвентарь, рецепты EMI, QuestLog и любые другие интерфейсы открываются в обычном 2D.
 - **Swivel + Interactic Renewed** — исправляет наведение и подбор выброшенных предметов одним нажатием ПКМ при использовании Orbit Camera.
