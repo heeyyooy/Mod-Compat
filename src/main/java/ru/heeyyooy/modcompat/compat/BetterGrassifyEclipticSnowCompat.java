@@ -101,18 +101,12 @@ public final class BetterGrassifyEclipticSnowCompat {
                 selfPos.west()
         };
 
-        boolean[] snowNeighbours = new boolean[4];
         boolean hasSeasonalSnow = false;
-
-        for (int i = 0; i < positions.length; i++) {
-            BlockState state = level.getBlockState(positions[i]);
-            boolean vanillaSnow = state.is(Blocks.SNOW)
-                    || state.is(Blocks.SNOW_BLOCK)
-                    || state.is(Blocks.POWDER_SNOW);
-
-            boolean seasonalSnow = isEclipticSeasonalSnow(level, positions[i]);
-            snowNeighbours[i] = vanillaSnow || seasonalSnow;
-            hasSeasonalSnow |= seasonalSnow;
+        for (BlockPos neighbor : positions) {
+            if (isEclipticSeasonalSnow(level, neighbor)) {
+                hasSeasonalSnow = true;
+                break;
+            }
         }
 
         if (!hasSeasonalSnow) {
