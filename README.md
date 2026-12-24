@@ -70,6 +70,9 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 
 ## Supported versions
 
+- BetterGrassify Reforged: 1.8.8 (optional)
+- Ecliptic Seasons: 0.15.6.2 (optional)
+- Ecliptic Seasons MultiMod Patch: 0.32.2 (optional)
 - Minecraft: 1.21.1
 - NeoForge: 21.1.x
 - Swivel: 1.2.0+mc1.21-1.21.1
