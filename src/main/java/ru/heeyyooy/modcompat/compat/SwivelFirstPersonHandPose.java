@@ -33,17 +33,21 @@ public final class SwivelFirstPersonHandPose {
             return false;
         }
 
-        float bodyYaw = player.getViewYRot(partialTick);
-        float bodyPitch = player.getViewXRot(partialTick);
+        // Do not use getViewYRot/getViewXRot here: Swivel redirects those accessors
+        // to the Free Look camera angles. We need the actual entity/body rotation so the
+        // hand remains anchored while the first-person camera turns independently.
+        float bodyYaw = player.getYRot();
+        float bodyPitch = player.getXRot();
         if (!Float.isFinite(bodyYaw) || !Float.isFinite(bodyPitch)) {
             return false;
         }
 
         // Camera.rotation() includes the exact orientation Swivel applied, including any roll.
         Quaternionf cameraRotation = new Quaternionf(camera.rotation());
+        // Minecraft 1.21.1 Camera#setRotation convention: (PI - yaw, -pitch, 0).
         Quaternionf bodyRotation = new Quaternionf().rotationYXZ(
-                (float) Math.toRadians(-bodyYaw - 180.0F),
-                (float) Math.toRadians(-bodyPitch),
+                (float) (Math.PI - Math.toRadians(bodyYaw)),
+                (float) -Math.toRadians(bodyPitch),
                 0.0F);
 
         // The incoming first-person pose is camera-oriented. Post-multiplying by
