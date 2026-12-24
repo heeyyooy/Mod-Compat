@@ -22,6 +22,7 @@ public final class BetterGrassifyEclipticSnowCompat {
 
     private static final ThreadLocal<Integer> LIGHT_CUTOFF_BYPASS_DEPTH =
             ThreadLocal.withInitial(() -> 0);
+    private static final ThreadLocal<BlockPos> LAST_VIRTUAL_SNOW_TARGET = new ThreadLocal<>();
 
     private static volatile Method eclipticCanSnowy;
     private static volatile boolean eclipticLookupComplete;
@@ -88,6 +89,7 @@ public final class BetterGrassifyEclipticSnowCompat {
      */
     public static BlockState findCombinedSnowNeighbour(BlockAndTintGetter level, BlockPos selfPos) {
         if (level == null || selfPos == null || "OFF".equals(getBetterSnowMode())) {
+            LAST_VIRTUAL_SNOW_TARGET.remove();
             return null;
         }
 
@@ -95,10 +97,23 @@ public final class BetterGrassifyEclipticSnowCompat {
                 || isEclipticSeasonalSnow(level, selfPos.south())
                 || isEclipticSeasonalSnow(level, selfPos.east())
                 || isEclipticSeasonalSnow(level, selfPos.west())) {
+            LAST_VIRTUAL_SNOW_TARGET.set(selfPos.immutable());
             return Blocks.SNOW.defaultBlockState();
         }
 
+        LAST_VIRTUAL_SNOW_TARGET.remove();
         return null;
+    }
+
+    /**
+     * Consumed by BetterSnowRenderer immediately before it emits a ghost layer.
+     * This avoids repeating Ecliptic's seasonal-snow calculation just to decide
+     * whether this particular turf overlay needs a tiny depth offset.
+     */
+    public static boolean consumeVirtualSnowTarget(BlockPos pos) {
+        BlockPos target = LAST_VIRTUAL_SNOW_TARGET.get();
+        LAST_VIRTUAL_SNOW_TARGET.remove();
+        return target != null && target.equals(pos);
     }
 
     /**
