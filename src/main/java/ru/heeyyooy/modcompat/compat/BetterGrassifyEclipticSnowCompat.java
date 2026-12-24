@@ -3,7 +3,9 @@ package ru.heeyyooy.modcompat.compat;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
 
@@ -13,8 +15,8 @@ import java.lang.reflect.Method;
 import java.util.Collection;
 
 /**
- * Connects BetterGrassify's Better Snow check to Ecliptic Seasons' rendered
- * seasonal snow. Ecliptic's light cutoff is bypassed only during this query.
+ * Connects BetterGrassify's Better Snow neighbor pattern to Ecliptic Seasons'
+ * virtual seasonal snow, without changing either mod's world block states.
  */
 public final class BetterGrassifyEclipticSnowCompat {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -26,8 +28,6 @@ public final class BetterGrassifyEclipticSnowCompat {
     private static volatile boolean eclipticLookupComplete;
     private static volatile boolean eclipticLookupWarningLogged;
     private static volatile boolean eclipticInvocationWarningLogged;
-    private static volatile boolean bridgeQueryLogged;
-    private static volatile boolean seasonalSnowMatchLogged;
 
     private static volatile Method betterGrassifyConfigLoad;
     private static volatile Field betterSnowField;
@@ -36,6 +36,11 @@ public final class BetterGrassifyEclipticSnowCompat {
     private static volatile boolean betterGrassifyLookupComplete;
     private static volatile boolean betterGrassifyLookupWarningLogged;
     private static volatile boolean betterGrassifyConfigWarningLogged;
+
+    private static volatile boolean bridgeQueryLogged;
+    private static volatile boolean seasonalSnowMatchLogged;
+    private static volatile boolean combinedPatternLogged;
+    private static volatile boolean ghostLayerRejectedLogged;
 
     private BetterGrassifyEclipticSnowCompat() {
     }
@@ -75,9 +80,73 @@ public final class BetterGrassifyEclipticSnowCompat {
     }
 
     /**
-     * Checks Ecliptic's normal seasonal-snow rules for a neighboring block.
-     * The thread-local flag lets the Ecliptic mixin skip only its final
-     * near-light visibility cutoff while this exact query is running.
+     * Returns a virtual vanilla snow-layer state if Ecliptic seasonal snow,
+     * combined with real vanilla snow neighbors, satisfies BetterGrassify's
+     * configured Better Snow pattern. A lone seasonal neighbor does not
+     * bypass the selected LAMBDA / OPTIFINE pattern.
+     */
+    public static BlockState findCombinedSnowNeighbour(BlockAndTintGetter level, BlockPos selfPos) {
+        if (level == null || selfPos == null) {
+            return null;
+        }
+
+        String mode = getBetterSnowMode();
+        if ("OFF".equals(mode)) {
+            return null;
+        }
+
+        BlockPos[] positions = {
+                selfPos.north(),
+                selfPos.south(),
+                selfPos.east(),
+                selfPos.west()
+        };
+
+        boolean[] snowNeighbours = new boolean[4];
+        boolean hasSeasonalSnow = false;
+
+        for (int i = 0; i < positions.length; i++) {
+            BlockState state = level.getBlockState(positions[i]);
+            boolean vanillaSnow = state.is(Blocks.SNOW)
+                    || state.is(Blocks.SNOW_BLOCK)
+                    || state.is(Blocks.POWDER_SNOW);
+
+            boolean seasonalSnow = isEclipticSeasonalSnow(level, positions[i]);
+            snowNeighbours[i] = vanillaSnow || seasonalSnow;
+            hasSeasonalSnow |= seasonalSnow;
+        }
+
+        if (!hasSeasonalSnow) {
+            return null;
+        }
+
+        boolean hasRequiredPattern;
+        if ("OPTIFINE".equals(mode)) {
+            hasRequiredPattern = snowNeighbours[0] || snowNeighbours[1]
+                    || snowNeighbours[2] || snowNeighbours[3];
+        } else {
+            hasRequiredPattern =
+                    ((snowNeighbours[0] || snowNeighbours[1])
+                            && (snowNeighbours[2] || snowNeighbours[3]))
+                            || (snowNeighbours[0] && snowNeighbours[1])
+                            || (snowNeighbours[2] && snowNeighbours[3]);
+        }
+
+        if (!hasRequiredPattern) {
+            return null;
+        }
+
+        if (!combinedPatternLogged) {
+            combinedPatternLogged = true;
+            LOGGER.info("[Mod Compat] Ecliptic seasonal snow + neighboring vanilla snow satisfy BetterGrassify's {} pattern.", mode);
+        }
+
+        return Blocks.SNOW.defaultBlockState();
+    }
+
+    /**
+     * Checks Ecliptic's normal seasonal-snow rules for one neighboring block.
+     * Ecliptic's near-light visibility cutoff is bypassed only for this call.
      */
     public static boolean isEclipticSeasonalSnow(BlockAndTintGetter level, BlockPos pos) {
         if (level == null || pos == null
@@ -134,8 +203,42 @@ public final class BetterGrassifyEclipticSnowCompat {
     }
 
     /**
-     * Queried by the Ecliptic Seasons mixin. This is true only inside the
-     * reflective canSnowy call above; ordinary Ecliptic rendering is unchanged.
+     * Called by the BetterGrassify canHaveGhostLayer mixin when its second
+     * eligibility test rejects a block that has seasonal snow next to it.
+     */
+    public static void logGhostLayerRejected(BlockAndTintGetter level, BlockPos pos) {
+        if (ghostLayerRejectedLogged || !"OFF".equals(getBetterSnowMode()) == false) {
+            // The slightly unusual shape here avoids any log or extra checks
+            // when the compatibility integration is disabled.
+        }
+
+        if (ghostLayerRejectedLogged || "OFF".equals(getBetterSnowMode())
+                || level == null || pos == null) {
+            return;
+        }
+
+        BlockPos[] neighbors = {
+                pos.north(), pos.south(), pos.east(), pos.west()
+        };
+        for (BlockPos neighbor : neighbors) {
+            if (isEclipticSeasonalSnow(level, neighbor)) {
+                if (!ghostLayerRejectedLogged) {
+                    ghostLayerRejectedLogged = true;
+                    BlockState target = level.getBlockState(pos);
+                    LOGGER.warn(
+                            "[Mod Compat] BetterGrassify found Ecliptic snow next to {}, but canHaveGhostLayer rejected target block {}. Check BetterGrassify whitelist/exclusion rules for this surface.",
+                            pos.toShortString(),
+                            net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(target.getBlock())
+                    );
+                }
+                return;
+            }
+        }
+    }
+
+    /**
+     * Queried by the Ecliptic Seasons mixin. True only inside the reflective
+     * ExtraModelManager.canSnowy call made above.
      */
     public static boolean shouldBypassEclipticLightCutoff() {
         return LIGHT_CUTOFF_BYPASS_DEPTH.get() > 0;
