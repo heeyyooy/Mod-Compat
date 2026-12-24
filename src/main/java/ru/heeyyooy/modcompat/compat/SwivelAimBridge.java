@@ -1262,14 +1262,22 @@ public final class SwivelAimBridge {
     }
 
     /**
-     * Reads the rendered camera direction directly. Swivel's Orbit Camera already owns the
-     * main Camera rotation; the player's entity yaw intentionally remains the horse heading.
-     * Do not use SwivelRuntime reflection here: combat aim must not depend on private APIs.
+     * Reads the rendered camera direction for first-person free look or an actually active
+     * third-person Orbit Camera. A normal third-person front view, or a disabled Orbit Camera,
+     * must not be mistaken for Swivel aim: its camera faces back toward the player.
+     *
+     * The player's entity yaw intentionally remains independent from the camera while Orbit
+     * is active. The active-state check uses Swivel's public API rather than private fields.
      */
     private static AimRotation readOrbitAim(Entity entity) {
         Minecraft minecraft = Minecraft.getInstance();
         if (entity == null || entity != minecraft.player
                 || !ModList.get().isLoaded("swivel")) {
+            return null;
+        }
+
+        if (!minecraft.options.getCameraType().isFirstPerson()
+                && !isOrbitThirdPersonActive(entity)) {
             return null;
         }
 
