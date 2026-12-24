@@ -34,7 +34,7 @@
     "VeilDebugGroupStackMixin",
     "BetterGrassifyEclipticSnowMixin",
     "EclipticSeasonsSnowBrightnessMixin",
-    "EclipticSeasonsGrassBlockSnowModelMixin",
+    "BetterGrassifySnowRendererEclipticMixin",
     "SpatialGuiDragonRidingMixin",
     "SpatialGuiDragonRendererMixin",
     "SwivelDragonFlightMixin"
