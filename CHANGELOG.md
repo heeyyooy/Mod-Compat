@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Fix the BetterGrassify Reforged 1.8.8 + Ecliptic Seasons 0.15.6.2 grass-block snow conflict. Remove the virtual-neighbor bridge that could create an unrelated ghost layer. When BetterGrassify's native Better Snow predicate confirms that its side overlay will render and Ecliptic confirms seasonal snow on the same grass block, wrap Ecliptic's snowy grass model so only its horizontal faces are recessed by 1/128 block. Ecliptic's snowy top and side texture remain intact; BetterGrassify's overlay is on the outer face, with its transparent pixels showing Ecliptic's texture underneath. No world states are changed. The Ecliptic near-light cutoff is bypassed only during the seasonal-snow predicate check.
+- Fix the BetterGrassify Reforged 1.8.8 + Ecliptic Seasons 0.15.6.2 grass-block snow conflict. Read BetterGrassify's real configuration and use its own `SpriteCalculator` to obtain the vanilla snow-layer top sprite used by Better Snow. Add UV-remapped copies of Ecliptic's horizontal snowy-grass faces, retextured with that sprite and offset outward by 1/128 block. The original Ecliptic side faces and top snow remain intact underneath; the compatibility no longer depends on BetterGrassify's real-neighbor ghost-layer predicate. No block states are changed.
 
 - Coordinate Spell Engine's `RELEASE` PlayerAnimator layer with EMF through EMF's pause-condition API. Pause a player's CEM animation only while a release/weapon-skill animation is active (including RPG Series Swift Strikes and Cleave), then resume automatically after the animation blend-out. EMF, ETF and Spell Engine remain optional.
 
