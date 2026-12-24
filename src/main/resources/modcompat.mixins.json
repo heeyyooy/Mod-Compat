@@ -36,7 +36,8 @@
     "EclipticSeasonsSnowRenderContextMixin",
     "SpatialGuiDragonRidingMixin",
     "SpatialGuiDragonRendererMixin",
-    "SwivelDragonFlightMixin"
+    "SwivelDragonFlightMixin",
+    "SwivelFishingCinematicMixin"
   ],
   "injectors": {
     "defaultRequire": 1
