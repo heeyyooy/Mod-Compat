@@ -185,7 +185,7 @@ public final class BetterGrassifyEclipticSnowCompat {
         }
 
         try {
-            boolean whitelistEnabled = invokePredicate(isWhitelistOn, null);
+            boolean whitelistEnabled = invokeNoArgPredicate(isWhitelistOn);
             if (whitelistEnabled) {
                 boolean whitelisted = invokePredicate(isBlockWhitelisted, target)
                         || invokePredicate(isTagWhitelisted, target);
@@ -254,6 +254,10 @@ public final class BetterGrassifyEclipticSnowCompat {
             betterGrassifyPredicatesWarningLogged = true;
             LOGGER.warn("[Mod Compat] Could not evaluate BetterGrassify's original ghost-layer eligibility rules.", exception);
         }
+    }
+
+    private static boolean invokeNoArgPredicate(Method method) throws ReflectiveOperationException {
+        return Boolean.TRUE.equals(method.invoke(null));
     }
 
     private static boolean invokePredicate(Method method, Object state) throws ReflectiveOperationException {
