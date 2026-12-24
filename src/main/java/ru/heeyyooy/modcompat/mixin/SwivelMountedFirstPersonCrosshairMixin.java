@@ -25,8 +25,9 @@ public abstract class SwivelMountedFirstPersonCrosshairMixin {
     private static void modcompat$keepMountedFreeLookCrosshairVisible(
             boolean vanilla,
             CallbackInfoReturnable<Boolean> cir) {
-        if (SwivelAimBridge.isMountedFirstPersonFreeLookActive(
-                Minecraft.getInstance().player)) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!minecraft.options.hideGui
+                && SwivelAimBridge.isMountedFirstPersonFreeLookActive(minecraft.player)) {
             cir.setReturnValue(true);
         }
     }
