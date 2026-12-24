@@ -82,7 +82,7 @@ public final class SwivelAimBridge {
                 && minecraft.screen == null
                 && minecraft.options.getCameraType().isFirstPerson()
                 && ModList.get().isLoaded("swivel")
-                && queryFreeLookState(freeLookActiveMethod);
+                && queryFreeLookState(false);
     }
 
     /** True only while the Free Look key is held, not during the return animation. */
@@ -93,7 +93,7 @@ public final class SwivelAimBridge {
                 && minecraft.screen == null
                 && minecraft.options.getCameraType().isFirstPerson()
                 && ModList.get().isLoaded("swivel")
-                && queryFreeLookState(freeLookLookingMethod);
+                && queryFreeLookState(true);
     }
 
     public static boolean isMountedFirstPersonFreeLookActive(Entity entity) {
@@ -125,10 +125,10 @@ public final class SwivelAimBridge {
         return direction.lengthSqr() > 1.0E-8D ? direction.normalize() : fallback;
     }
 
-    private static boolean queryFreeLookState(Method stateMethod) {
+    private static boolean queryFreeLookState(boolean looking) {
         resolveApi();
         Method getter = freeLookMethod;
-        Method method = stateMethod;
+        Method method = looking ? freeLookLookingMethod : freeLookActiveMethod;
         if (getter == null || method == null) {
             return false;
         }
