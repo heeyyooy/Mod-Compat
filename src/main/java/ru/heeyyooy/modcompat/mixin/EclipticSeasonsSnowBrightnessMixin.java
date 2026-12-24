@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.heeyyooy.modcompat.compat.BetterGrassifyEclipticSnowCompat;
 
 /**
- * Skips Ecliptic's near-glowing-block visibility cutoff only while
- * BetterGrassify is querying whether a neighboring block has seasonal snow.
+ * Skips Ecliptic's near-glowing-block visibility cutoff only while Mod Compat
+ * checks whether the current grass block has seasonal snow.
  */
 @Pseudo
 @Mixin(targets = "com.teamtea.eclipticseasons.client.core.ExtraModelManager", remap = false)
