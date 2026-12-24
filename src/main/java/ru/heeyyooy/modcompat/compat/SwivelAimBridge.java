@@ -821,12 +821,14 @@ public final class SwivelAimBridge {
 
     private static void finishMountedFirstPersonFreeLook(Entity rider) {
         MountedCombatState state = mountedCombatState;
-        if (state != null && rider.getVehicle() == state.vehicle()) {
-            // Free Look has completed its return. Restore the rider to the horse heading
-            // and stop sending the temporary camera rotation to other players.
-            applyRotation(rider, state.vehicleYaw(), state.vehiclePitch());
-            sendRotationPacket(Minecraft.getInstance(), rider,
-                    state.vehicleYaw(), state.vehiclePitch());
+        if (state != null && rider == Minecraft.getInstance().player) {
+            // Free Look has completed its return, or the rider dismounted mid-look.
+            // In either case, discard the temporary camera yaw and restore the saved
+            // horse heading so the subsequent Free Look return has a stable base angle.
+            float restoreYaw = state.vehicle().getYRot();
+            float restorePitch = state.vehicle().getXRot();
+            applyRotation(rider, restoreYaw, restorePitch);
+            sendRotationPacket(Minecraft.getInstance(), rider, restoreYaw, restorePitch);
         }
 
         if (rider instanceof Player player) {
