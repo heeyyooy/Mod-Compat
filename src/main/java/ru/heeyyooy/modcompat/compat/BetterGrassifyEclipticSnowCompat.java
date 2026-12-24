@@ -45,7 +45,9 @@ public final class BetterGrassifyEclipticSnowCompat {
      * vanilla snow layer is not enabled in BetterGrassify's snowLayers list.
      */
     public static String getBetterSnowMode() {
-        if (!ModList.get().isLoaded("bettergrass") || !resolveBetterGrassifyConfig()) {
+        if (!ModList.get().isLoaded("bettergrass")
+                || !ModList.get().isLoaded("eclipticseasons")
+                || !resolveBetterGrassifyConfig()) {
             return "OFF";
         }
 
