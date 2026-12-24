@@ -11,8 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.heeyyooy.modcompat.compat.BetterGrassifyEclipticSnowCompat;
 
 /**
- * Merges Ecliptic seasonal snow into BetterGrassify's normal snow-neighbor
- * pattern after the original method has evaluated configured snow layers.
+ * Makes Ecliptic seasonal snow visible to BetterGrassify's neighbor lookup.
  */
 @Pseudo
 @Mixin(targets = "dev.ultimatchamp.bettergrass.util.BetterSnowUtils", remap = false)
@@ -37,22 +36,6 @@ public abstract class BetterGrassifyEclipticSnowMixin {
                 BetterGrassifyEclipticSnowCompat.findCombinedSnowNeighbour(world, selfPos);
         if (seasonalSnowLayer != null) {
             cir.setReturnValue(seasonalSnowLayer);
-        }
-    }
-
-    @Inject(
-            method = "canHaveGhostLayer",
-            at = @At("RETURN"),
-            remap = false,
-            require = 1
-    )
-    private static void modcompat$diagnoseGhostLayerRejection(
-            BlockAndTintGetter world,
-            BlockPos pos,
-            CallbackInfoReturnable<Boolean> cir
-    ) {
-        if (!cir.getReturnValue()) {
-            BetterGrassifyEclipticSnowCompat.logGhostLayerRejected(world, pos);
         }
     }
 }
