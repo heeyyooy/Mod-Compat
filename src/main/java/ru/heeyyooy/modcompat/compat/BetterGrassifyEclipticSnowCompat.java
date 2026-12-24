@@ -134,8 +134,11 @@ public final class BetterGrassifyEclipticSnowCompat {
     public static boolean allowRendererGhostLayer(BlockAndTintGetter level, BlockPos pos) {
         boolean seasonalCandidate = consumeCandidate(level, pos);
 
-        Method nativeCheck = resolveBetterGrassifyRendererPredicates();
-        if (nativeCheck == null || level == null || pos == null) {
+        if (level == null || pos == null || !resolveBetterGrassifyRendererPredicates()) {
+            return false;
+        }
+        Method nativeCheck = canHaveGhostLayer;
+        if (nativeCheck == null) {
             return false;
         }
 
