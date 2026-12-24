@@ -119,25 +119,19 @@ public final class BetterGrassifyEclipticSnowCompat {
             return null;
         }
 
-        boolean hasRequiredPattern;
-        if ("OPTIFINE".equals(mode)) {
-            hasRequiredPattern = snowNeighbours[0] || snowNeighbours[1]
-                    || snowNeighbours[2] || snowNeighbours[3];
-        } else {
-            hasRequiredPattern =
-                    ((snowNeighbours[0] || snowNeighbours[1])
-                            && (snowNeighbours[2] || snowNeighbours[3]))
-                            || (snowNeighbours[0] && snowNeighbours[1])
-                            || (snowNeighbours[2] && snowNeighbours[3]);
-        }
-
-        if (!hasRequiredPattern) {
-            return null;
-        }
-
+        // Ecliptic already exposes a per-block seasonal snow decision.
+        // Unlike physical snow layers, this virtual overlay is not a continuous
+        // placed layer, so requiring BetterGrassify's LAMBDA neighbor pattern
+        // can suppress the ghost layer even while Ecliptic marks this neighbor
+        // as snowy. Treat any adjacent seasonal-snow block as the OPTIFINE
+        // one-neighbor trigger, while leaving BetterGrassify's own mode and
+        // vanilla-layer behavior untouched when no Ecliptic overlay is present.
         if (!combinedPatternLogged) {
             combinedPatternLogged = true;
-            LOGGER.info("[Mod Compat] Ecliptic seasonal snow + neighboring vanilla snow satisfy BetterGrassify's {} pattern.", mode);
+            LOGGER.info(
+                    "[Mod Compat] Adjacent Ecliptic seasonal snow triggers BetterGrassify's ghost layer (configured Better Snow mode: {}).",
+                    mode
+            );
         }
 
         return Blocks.SNOW.defaultBlockState();
