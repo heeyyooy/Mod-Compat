@@ -25,12 +25,15 @@ public final class EclipticGrassSnowSideModel extends BakedModelWrapper<BakedMod
     private static final int OFFSET_V = 5;
 
     private final TextureAtlasSprite fallbackSnowSprite;
+    private final Object betterGrassifyModelDataProvider;
     private final ConcurrentMap<BakedQuad, ConcurrentMap<TextureAtlasSprite, BakedQuad>> retextured =
             new ConcurrentHashMap<>();
 
     public EclipticGrassSnowSideModel(BakedModel originalModel, TextureAtlasSprite fallbackSnowSprite) {
         super(originalModel);
         this.fallbackSnowSprite = fallbackSnowSprite;
+        this.betterGrassifyModelDataProvider =
+                BetterGrassifyEclipticSnowCompat.createBetterGrassifyModelDataProvider(this);
     }
 
     @Override
@@ -46,6 +49,12 @@ public final class EclipticGrassSnowSideModel extends BakedModelWrapper<BakedMod
             return original;
         }
 
+        ModelData betterGrassifyModelData = BetterGrassifyEclipticSnowCompat.getBetterGrassifyModelData(
+                betterGrassifyModelDataProvider,
+                state,
+                modelData
+        );
+
         List<BakedQuad> changed = null;
         for (int i = 0; i < original.size(); i++) {
             BakedQuad quad = original.get(i);
@@ -55,10 +64,11 @@ public final class EclipticGrassSnowSideModel extends BakedModelWrapper<BakedMod
             }
 
             TextureAtlasSprite faceSprite =
-                    BetterGrassifyEclipticSnowCompat.getBetterGrassifySnowSprite(modelData, face);
-            if (faceSprite == null) {
-                faceSprite = fallbackSnowSprite;
-            }
+                    BetterGrassifyEclipticSnowCompat.getBetterGrassifySnowSprite(
+                            betterGrassifyModelData,
+                            face,
+                            fallbackSnowSprite
+                    );
             if (faceSprite == null || faceSprite == quad.getSprite()) {
                 continue;
             }
