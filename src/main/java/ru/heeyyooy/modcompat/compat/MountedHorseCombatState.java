@@ -89,34 +89,6 @@ public final class MountedHorseCombatState {
     }
 
     /**
-     * Refreshes the stored heading while vanilla horse controls are temporarily restored.
-     * Aim angles and the release expiry remain unchanged.
-     */
-    public static void refreshHorseHeading(Player rider) {
-        if (rider == null || !(rider.getVehicle() instanceof AbstractHorse horse)) {
-            return;
-        }
-
-        StateKey key = key(rider);
-        synchronized (STATES) {
-            State current = STATES.get(key);
-            if (current == null || !current.horseId().equals(horse.getUUID())
-                    || rider.tickCount > current.expiryTick()) {
-                return;
-            }
-
-            STATES.put(key, new State(
-                    current.horseId(),
-                    horse.getYRot(),
-                    horse.getXRot(),
-                    current.aimYaw(),
-                    current.aimPitch(),
-                    current.expiryTick()
-            ));
-        }
-    }
-
-    /**
      * Rotation returned to AbstractHorse.tickControlled. It is the saved horse rotation,
      * never the rider's current combat aim.
      */

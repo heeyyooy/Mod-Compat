@@ -16,9 +16,6 @@ public abstract class SwivelMountedAttackRotationMixin {
     @Inject(method = "setYRot(F)V", at = @At("HEAD"), cancellable = true, require = 0)
     private void modcompat$preserveHorseYawDuringMountedAction(float yaw, CallbackInfo ci) {
         Entity entity = (Entity) (Object) this;
-        if (SwivelAimBridge.shouldUseVanillaMountedControls(entity)) {
-            return;
-        }
         if (SwivelAimBridge.shouldPreserveMountedVehicleYaw(entity)) {
             ci.cancel();
         }

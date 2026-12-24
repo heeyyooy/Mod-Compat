@@ -2,8 +2,6 @@
 
 ## Unreleased
 
-- Restore vanilla horse steering while the local player holds the Use binding (RMB by default) in Swivel Orbit Camera. The horse receives the live WASD direction before AbstractHorse applies its normal movement factors, and the mounted-combat heading override is bypassed during this window. Bow/crossbow/trident action packets still use the Orbit camera aim; the stored heading is refreshed so releasing RMB does not snap the horse back to its earlier direction.
-
 - Coordinate Spell Engine's `RELEASE` PlayerAnimator layer with EMF through EMF's pause-condition API. Pause a player's CEM animation only while a release/weapon-skill animation is active (including RPG Series Swift Strikes and Cleave), then resume automatically after the animation blend-out. EMF, ETF and Spell Engine remain optional.
 
 - Replace the food-specific pickup path with one unified manual-pickup transaction. Every targeted Interactic pickup starts the same Punchy interaction clip immediately, regardless of which item was in the hand when RMB was pressed or which item was just dropped.
