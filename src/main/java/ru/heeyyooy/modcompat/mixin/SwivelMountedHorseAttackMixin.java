@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.heeyyooy.modcompat.compat.MountedHorseCombatState;
+import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
 
 /**
  * Supplies the saved horse rotation to vanilla on both logical sides.
@@ -26,7 +27,8 @@ public abstract class SwivelMountedHorseAttackMixin {
             LivingEntity rider,
             CallbackInfoReturnable<Vec2> cir
     ) {
-        if (!(rider instanceof Player player)) {
+        if (!(rider instanceof Player player)
+                || SwivelAimBridge.shouldUseVanillaMountedControls((AbstractHorse) (Object) this)) {
             return;
         }
 

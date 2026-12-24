@@ -30,6 +30,7 @@
     "SwivelServerboundInteractPacketAccessor",
     "SwivelMountedUseItemPacketMixin",
     "SwivelMountedAttackRotationMixin",
+    "SwivelMountedVanillaInputMixin",
     "BetterCombatMountedOrbitTargetMixin",
     "VeilDebugGroupStackMixin",
     "SpatialGuiDragonRidingMixin",

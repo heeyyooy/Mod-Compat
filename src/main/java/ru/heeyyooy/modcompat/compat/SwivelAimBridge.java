@@ -710,6 +710,11 @@ public final class SwivelAimBridge {
             return;
         }
 
+        // During RMB use, leave horse movement packets on vanilla's live rider rotation.
+        if (shouldUseVanillaMountedControls(player.getVehicle())) {
+            return;
+        }
+
         if (isMountedOnHorse(player)) {
             if (isMountedCombatInputActive(minecraft)) {
                 beginMountedCombatAction(player);
@@ -747,6 +752,83 @@ public final class SwivelAimBridge {
 
     public static boolean isMountedOnHorse(Entity entity) {
         return entity != null && entity.getVehicle() instanceof AbstractHorse;
+    }
+
+    /**
+     * Returns true while the local rider is holding the Use binding on an AbstractHorse
+     * with Swivel Orbit Camera active. During this window the horse follows vanilla controls,
+     * while the separate mounted-aim state remains available for weapon action packets.
+     */
+    public static boolean shouldUseVanillaMountedControls(Entity vehicle) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Entity rider = minecraft.player;
+        return vehicle instanceof AbstractHorse
+                && rider != null
+                && rider.getVehicle() == vehicle
+                && minecraft.screen == null
+                && minecraft.options.keyUse.isDown()
+                && ModList.get().isLoaded("swivel")
+                && isOrbitThirdPersonActive(rider);
+    }
+
+    /**
+     * Restores the actual keyboard direction before AbstractHorse applies its vanilla
+     * forward/backward/sideways movement factors. Swivel may rotate its movement vector toward
+     * the Orbit camera while Use is held; horse input must remain relative to the rider's keys.
+     */
+    public static Vec3 restoreVanillaMountedInput(Entity vehicle, Vec3 input) {
+        if (input == null || !shouldUseVanillaMountedControls(vehicle)) {
+            return input;
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+        float strafe = (minecraft.options.keyLeft.isDown() ? 1.0F : 0.0F)
+                - (minecraft.options.keyRight.isDown() ? 1.0F : 0.0F);
+        float forward = (minecraft.options.keyUp.isDown() ? 1.0F : 0.0F)
+                - (minecraft.options.keyDown.isDown() ? 1.0F : 0.0F);
+
+        // Keep controller/other non-keyboard movement when no WASD direction is pressed.
+        if (strafe == 0.0F && forward == 0.0F) {
+            return input;
+        }
+
+        float magnitude = Math.max(1.0F, (float) Math.sqrt(strafe * strafe + forward * forward));
+        return new Vec3(strafe / magnitude, input.y, forward / magnitude);
+    }
+
+    /** Refreshes the release-window heading after vanilla horse steering has run this tick. */
+    public static void refreshMountedControlHeading() {
+        Minecraft minecraft = Minecraft.getInstance();
+        Entity rider = minecraft.player;
+        if (rider != null && shouldUseVanillaMountedControls(rider.getVehicle())) {
+            refreshMountedCombatHeading(rider);
+        }
+    }
+
+    private static void refreshMountedCombatHeading(Entity rider) {
+        if (rider == null || rider != Minecraft.getInstance().player
+                || !isMountedOnHorse(rider)) {
+            return;
+        }
+
+        Entity vehicle = rider.getVehicle();
+        MountedCombatState current = mountedCombatState;
+        if (current == null || current.vehicle() != vehicle
+                || rider.tickCount > current.expiryTick()) {
+            return;
+        }
+
+        mountedCombatState = new MountedCombatState(
+                vehicle,
+                vehicle.getYRot(),
+                vehicle.getXRot(),
+                current.aimYaw(),
+                current.aimPitch(),
+                current.expiryTick()
+        );
+        if (rider instanceof Player player) {
+            MountedHorseCombatState.refreshHorseHeading(player);
+        }
     }
 
     /**
@@ -1005,7 +1087,8 @@ public final class SwivelAimBridge {
         Entity rider = minecraft.player;
         if (entity == null || rider == null || rider.getVehicle() != entity
                 || !(entity instanceof AbstractHorse)
-                || !ModList.get().isLoaded("swivel")) {
+                || !ModList.get().isLoaded("swivel")
+                || shouldUseVanillaMountedControls(entity)) {
             return false;
         }
 

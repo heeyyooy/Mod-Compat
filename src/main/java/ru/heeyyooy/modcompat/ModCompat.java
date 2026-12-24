@@ -40,6 +40,7 @@ public final class ModCompat {
         });
 
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> {
+            SwivelAimBridge.refreshMountedControlHeading();
             DragonFlightState.isRidingDragon();
             InteracticPickupInputBridge.tick(Minecraft.getInstance());
         });
