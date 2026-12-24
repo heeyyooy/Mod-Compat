@@ -51,6 +51,7 @@ public final class BetterGrassifyEclipticSnowCompat {
     private static volatile boolean bridgeQueryLogged;
     private static volatile boolean seasonalSnowMatchLogged;
     private static volatile boolean rendererOverrideLogged;
+    private static volatile boolean rendererPassLogged;
     private static volatile boolean rendererRejectLogged;
 
     private BetterGrassifyEclipticSnowCompat() {
@@ -147,6 +148,15 @@ public final class BetterGrassifyEclipticSnowCompat {
         }
 
         if (nativeAllowed) {
+            if (seasonalCandidate && !rendererPassLogged) {
+                rendererPassLogged = true;
+                BlockState target = level.getBlockState(pos);
+                LOGGER.info(
+                        "[Mod Compat] BetterSnowRenderer passed native surface eligibility for Ecliptic-backed ghost snow on {} at {}.",
+                        net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(target.getBlock()),
+                        pos.toShortString()
+                );
+            }
             consumeCandidate(level, pos);
             return true;
         }
