@@ -2,7 +2,6 @@ package ru.heeyyooy.modcompat.compat;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -15,16 +14,14 @@ import java.lang.reflect.Method;
 import java.util.Collection;
 
 /**
- * Connects BetterGrassify's Better Snow renderer to Ecliptic Seasons'
- * virtual seasonal snow without changing world block states.
+ * Bridges Ecliptic Seasons' virtual seasonal snow into BetterGrassify's
+ * neighbor lookup. The native BetterSnowRenderer surface checks are preserved.
  */
 public final class BetterGrassifyEclipticSnowCompat {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     private static final ThreadLocal<Integer> LIGHT_CUTOFF_BYPASS_DEPTH =
             ThreadLocal.withInitial(() -> 0);
-    private static final ThreadLocal<SeasonalCandidate> LAST_SEASONAL_CANDIDATE =
-            new ThreadLocal<>();
 
     private static volatile Method eclipticCanSnowy;
     private static volatile boolean eclipticLookupComplete;
@@ -39,20 +36,8 @@ public final class BetterGrassifyEclipticSnowCompat {
     private static volatile boolean betterGrassifyLookupWarningLogged;
     private static volatile boolean betterGrassifyConfigWarningLogged;
 
-    private static volatile Method canHaveGhostLayer;
-    private static volatile Method isWhitelistOn;
-    private static volatile Method isBlockWhitelisted;
-    private static volatile Method isTagWhitelisted;
-    private static volatile Method isBlockExcluded;
-    private static volatile Method isTagExcluded;
-    private static volatile boolean betterGrassifyPredicatesLookupComplete;
-    private static volatile boolean betterGrassifyPredicatesWarningLogged;
-
     private static volatile boolean bridgeQueryLogged;
     private static volatile boolean seasonalSnowMatchLogged;
-    private static volatile boolean rendererOverrideLogged;
-    private static volatile boolean rendererPassLogged;
-    private static volatile boolean rendererRejectLogged;
 
     private BetterGrassifyEclipticSnowCompat() {
     }
@@ -92,189 +77,28 @@ public final class BetterGrassifyEclipticSnowCompat {
     }
 
     /**
-     * Returns a virtual vanilla snow-layer state when at least one adjacent
-     * block has Ecliptic seasonal snow. The candidate is remembered for the
-     * immediately following BetterSnowRenderer surface-eligibility check.
+     * Returns BetterGrassify's vanilla snow-layer state when at least one of
+     * the four horizontal neighbors has Ecliptic seasonal snow. The returned
+     * state is used only as a model source by BetterSnowRenderer; no world
+     * block state is changed.
+     *
+     * Importantly, BetterSnowRenderer.canHaveGhostLayer() remains untouched,
+     * so BetterGrassify's native geometry, surface, whitelist, and exclusion
+     * checks still decide whether the model may be rendered at this position.
      */
     public static BlockState findCombinedSnowNeighbour(BlockAndTintGetter level, BlockPos selfPos) {
-        if (level == null || selfPos == null) {
-            LAST_SEASONAL_CANDIDATE.remove();
+        if (level == null || selfPos == null || "OFF".equals(getBetterSnowMode())) {
             return null;
         }
 
-        if ("OFF".equals(getBetterSnowMode())) {
-            clearCandidate(level, selfPos);
-            return null;
+        if (isEclipticSeasonalSnow(level, selfPos.north())
+                || isEclipticSeasonalSnow(level, selfPos.south())
+                || isEclipticSeasonalSnow(level, selfPos.east())
+                || isEclipticSeasonalSnow(level, selfPos.west())) {
+            return Blocks.SNOW.defaultBlockState();
         }
 
-        BlockPos[] positions = {
-                selfPos.north(),
-                selfPos.south(),
-                selfPos.east(),
-                selfPos.west()
-        };
-
-        for (BlockPos neighbor : positions) {
-            if (isEclipticSeasonalSnow(level, neighbor)) {
-                LAST_SEASONAL_CANDIDATE.set(new SeasonalCandidate(level, selfPos.asLong()));
-                return Blocks.SNOW.defaultBlockState();
-            }
-        }
-
-        clearCandidate(level, selfPos);
         return null;
-    }
-
-    /**
-     * Replaces the renderer's canHaveGhostLayer gate. BetterGrassify's native
-     * gate is always tried first. If it rejects only because of its generic
-     * shape restriction, a surface with adjacent Ecliptic snow may pass,
-     * provided support and all user-defined whitelist/exclusion rules pass.
-     */
-    public static boolean allowRendererGhostLayer(BlockAndTintGetter level, BlockPos pos) {
-        boolean seasonalCandidate = consumeCandidate(level, pos);
-
-        if (level == null || pos == null || !resolveBetterGrassifyRendererPredicates()) {
-            return false;
-        }
-        Method nativeCheck = canHaveGhostLayer;
-        if (nativeCheck == null) {
-            return false;
-        }
-
-        boolean nativeAllowed;
-        try {
-            nativeAllowed = Boolean.TRUE.equals(nativeCheck.invoke(null, level, pos));
-        } catch (InvocationTargetException | IllegalAccessException | LinkageError | RuntimeException exception) {
-            logPredicateFailure(exception);
-            return false;
-        }
-
-        if (nativeAllowed) {
-            if (seasonalCandidate && !rendererPassLogged) {
-                rendererPassLogged = true;
-                BlockState target = level.getBlockState(pos);
-                LOGGER.info(
-                        "[Mod Compat] BetterSnowRenderer passed native surface eligibility for Ecliptic-backed ghost snow on {} at {}.",
-                        net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(target.getBlock()),
-                        pos.toShortString()
-                );
-            }
-            consumeCandidate(level, pos);
-            return true;
-        }
-
-        // canHaveGhostLayer() is also used by BetterGrassify's baked-model
-        // path, where the queried position can be air. This redirect runs only
-        // from BetterSnowRenderer, but we still validate the actual render target.
-        BlockState target = level.getBlockState(pos);
-        if (target.isAir() || target.is(Blocks.WATER) || target.hasBlockEntity()) {
-            logRendererReject("invalid target state", target, pos);
-            consumeCandidate(level, pos);
-            return false;
-        }
-
-        if (!seasonalCandidate) {
-            seasonalCandidate = consumeCandidate(level, pos);
-        }
-        if (!seasonalCandidate) {
-            seasonalCandidate = hasSeasonalSnowNeighbor(level, pos);
-        }
-        if (!seasonalCandidate) {
-            logRendererReject("no adjacent Ecliptic seasonal snow", target, pos);
-            return false;
-        }
-
-        BlockPos belowPos = pos.below();
-        BlockState below = level.getBlockState(belowPos);
-        if (!below.isFaceSturdy(level, belowPos, Direction.UP)) {
-            logRendererReject("support block has no sturdy upper face", target, pos);
-            return false;
-        }
-
-        if (!resolveBetterGrassifyPredicates()) {
-            logRendererReject("BetterGrassify whitelist/exclusion predicates unavailable", target, pos);
-            return false;
-        }
-
-        try {
-            boolean whitelistEnabled = invokeNoArgPredicate(isWhitelistOn);
-            if (whitelistEnabled) {
-                boolean whitelisted = invokePredicate(isBlockWhitelisted, target)
-                        || invokePredicate(isTagWhitelisted, target);
-                if (!whitelisted) {
-                    logRendererReject("user whitelist does not include target", target, pos);
-                    return false;
-                }
-            } else {
-                boolean excluded = invokePredicate(isBlockExcluded, target)
-                        || invokePredicate(isTagExcluded, target);
-                if (excluded) {
-                    logRendererReject("target is excluded by BetterGrassify", target, pos);
-                    return false;
-                }
-            }
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
-            logPredicateFailure(exception);
-            return false;
-        }
-
-        if (!rendererOverrideLogged) {
-            rendererOverrideLogged = true;
-            LOGGER.info(
-                    "[Mod Compat] BetterSnowRenderer allowed Ecliptic-backed ghost snow on {} at {} after the native shape gate rejected it.",
-                    net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(target.getBlock()),
-                    pos.toShortString()
-            );
-        }
-        return true;
-    }
-
-    private static boolean hasSeasonalSnowNeighbor(BlockAndTintGetter level, BlockPos pos) {
-        return isEclipticSeasonalSnow(level, pos.north())
-                || isEclipticSeasonalSnow(level, pos.south())
-                || isEclipticSeasonalSnow(level, pos.east())
-                || isEclipticSeasonalSnow(level, pos.west());
-    }
-
-    private static void clearCandidate(BlockAndTintGetter level, BlockPos pos) {
-        SeasonalCandidate candidate = LAST_SEASONAL_CANDIDATE.get();
-        if (candidate != null && candidate.level == level && candidate.position == pos.asLong()) {
-            LAST_SEASONAL_CANDIDATE.remove();
-        }
-    }
-
-    private static boolean consumeCandidate(BlockAndTintGetter level, BlockPos pos) {
-        SeasonalCandidate candidate = LAST_SEASONAL_CANDIDATE.get();
-        LAST_SEASONAL_CANDIDATE.remove();
-        return candidate != null && candidate.level == level && candidate.position == pos.asLong();
-    }
-
-    private static void logRendererReject(String reason, BlockState target, BlockPos pos) {
-        if (!rendererRejectLogged) {
-            rendererRejectLogged = true;
-            LOGGER.warn(
-                    "[Mod Compat] BetterSnowRenderer did not add Ecliptic-backed ghost snow at {} ({}): {}.",
-                    pos.toShortString(),
-                    net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(target.getBlock()),
-                    reason
-            );
-        }
-    }
-
-    private static void logPredicateFailure(Throwable exception) {
-        if (!betterGrassifyPredicatesWarningLogged) {
-            betterGrassifyPredicatesWarningLogged = true;
-            LOGGER.warn("[Mod Compat] Could not evaluate BetterGrassify's original ghost-layer eligibility rules.", exception);
-        }
-    }
-
-    private static boolean invokeNoArgPredicate(Method method) throws ReflectiveOperationException {
-        return Boolean.TRUE.equals(method.invoke(null));
-    }
-
-    private static boolean invokePredicate(Method method, Object state) throws ReflectiveOperationException {
-        return Boolean.TRUE.equals(method.invoke(null, state));
     }
 
     /**
@@ -394,7 +218,7 @@ public final class BetterGrassifyEclipticSnowCompat {
                 );
                 betterGrassifyConfigLoad = configClass.getMethod("load");
                 betterSnowField = configClass.getField("betterSnow");
-                
+
                 Class<?> betterSnowClass = betterSnowField.getType();
                 betterSnowModeField = betterSnowClass.getField("betterSnowMode");
                 snowLayersField = betterSnowClass.getField("snowLayers");
@@ -410,57 +234,6 @@ public final class BetterGrassifyEclipticSnowCompat {
 
             return betterGrassifyConfigLoad != null;
         }
-    }
-
-    private static boolean resolveBetterGrassifyRendererPredicates() {
-        if (betterGrassifyPredicatesLookupComplete) {
-            return canHaveGhostLayer != null;
-        }
-
-        synchronized (BetterGrassifyEclipticSnowCompat.class) {
-            if (betterGrassifyPredicatesLookupComplete) {
-                return canHaveGhostLayer != null;
-            }
-
-            try {
-                Class<?> utils = loadOptionalClass(
-                        "dev.ultimatchamp.bettergrass.util.BetterSnowUtils"
-                );
-                Class<?> predicates = loadOptionalClass(
-                        "dev.ultimatchamp.bettergrass.util.BetterSnowPredicateUtils"
-                );
-
-                canHaveGhostLayer = utils.getMethod(
-                        "canHaveGhostLayer",
-                        BlockAndTintGetter.class,
-                        BlockPos.class
-                );
-                isWhitelistOn = predicates.getMethod("isWhitelistOn");
-                isBlockWhitelisted = predicates.getMethod("isBlockWhitelisted", BlockState.class);
-                isTagWhitelisted = predicates.getMethod("isTagWhitelisted", BlockState.class);
-                isBlockExcluded = predicates.getMethod("isBlockExcluded", BlockState.class);
-                isTagExcluded = predicates.getMethod("isTagExcluded", BlockState.class);
-            } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
-                if (!betterGrassifyPredicatesWarningLogged) {
-                    betterGrassifyPredicatesWarningLogged = true;
-                    LOGGER.warn("[Mod Compat] BetterGrassify 1.8.8 renderer eligibility API could not be resolved.", exception);
-                }
-                canHaveGhostLayer = null;
-            } finally {
-                betterGrassifyPredicatesLookupComplete = true;
-            }
-
-            return canHaveGhostLayer != null;
-        }
-    }
-
-    private static boolean resolveBetterGrassifyPredicates() {
-        return resolveBetterGrassifyRendererPredicates()
-                && isWhitelistOn != null
-                && isBlockWhitelisted != null
-                && isTagWhitelisted != null
-                && isBlockExcluded != null
-                && isTagExcluded != null;
     }
 
     private static Class<?> loadOptionalClass(String name) throws ClassNotFoundException {
@@ -480,8 +253,5 @@ public final class BetterGrassifyEclipticSnowCompat {
         }
 
         return Class.forName(name);
-    }
-
-    private record SeasonalCandidate(BlockAndTintGetter level, long position) {
     }
 }
