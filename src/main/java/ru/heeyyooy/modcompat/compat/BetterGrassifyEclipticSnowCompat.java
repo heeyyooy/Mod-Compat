@@ -5,7 +5,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
 
@@ -207,11 +206,6 @@ public final class BetterGrassifyEclipticSnowCompat {
      * eligibility test rejects a block that has seasonal snow next to it.
      */
     public static void logGhostLayerRejected(BlockAndTintGetter level, BlockPos pos) {
-        if (ghostLayerRejectedLogged || !"OFF".equals(getBetterSnowMode()) == false) {
-            // The slightly unusual shape here avoids any log or extra checks
-            // when the compatibility integration is disabled.
-        }
-
         if (ghostLayerRejectedLogged || "OFF".equals(getBetterSnowMode())
                 || level == null || pos == null) {
             return;
