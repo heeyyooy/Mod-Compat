@@ -10,16 +10,18 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.client.model.data.ModelProperty;
 import org.slf4j.Logger;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.List;
 
 /**
- * Reads BetterGrassify Reforged 1.8.8's actual config and its own snow sprite.
- * The optional mod is accessed reflectively so Mod Compat remains standalone.
+ * Reads BetterGrassify Reforged 1.8.8 settings, per-face model-data sprites,
+ * and its own snow sprite. BetterGrassify remains an optional dependency.
  */
 public final class BetterGrassifyEclipticSnowCompat {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -32,15 +34,19 @@ public final class BetterGrassifyEclipticSnowCompat {
     private static volatile boolean spriteLookupComplete;
     private static volatile boolean spriteWarningLogged;
 
+    private static volatile Field modelDataPropertyField;
+    private static volatile Method modelDataSpritesMethod;
+    private static volatile boolean modelDataLookupComplete;
+    private static volatile boolean modelDataWarningLogged;
+
     private static volatile boolean overlayActivationLogged;
 
     private BetterGrassifyEclipticSnowCompat() {
     }
 
     /**
-     * Ecliptic calls its snowy-model renderer only for blocks that currently
-     * have seasonal snow. Apply BetterGrassify's side sprite only to grass,
-     * and only while BetterGrassify's own grass/snow options are enabled.
+     * Apply the bridge only when both mods are active and BetterGrassify's
+     * grass and Better Snow features are enabled for grass blocks.
      */
     public static boolean shouldApplyBetterGrassifySnowSides(BlockState state) {
         if (state == null || !state.is(Blocks.GRASS_BLOCK)
@@ -77,7 +83,7 @@ public final class BetterGrassifyEclipticSnowCompat {
 
             if (enabled && !overlayActivationLogged) {
                 overlayActivationLogged = true;
-                LOGGER.info("[Mod Compat] Ecliptic snowy grass is using BetterGrassify's native snow-side sprite.");
+                LOGGER.info("[Mod Compat] Ecliptic seasonal grass snow is using BetterGrassify's side sprites.");
             }
             return enabled;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
@@ -90,9 +96,39 @@ public final class BetterGrassifyEclipticSnowCompat {
     }
 
     /**
-     * Uses BetterGrassify's own SpriteCalculator with the vanilla snow layer
-     * state. In BetterGrassify 1.8.8 this is the exact sprite source used when
-     * it retextures horizontal block faces for Better Snow.
+     * Prefer the exact directional sprite BetterGrassify already calculated
+     * for this block in ModelData. Fall back to BetterGrassify's snow sprite
+     * for Ecliptic-only seasonal snow that has no BetterGrassify model data.
+     */
+    public static TextureAtlasSprite getBetterGrassifySnowSprite(ModelData modelData, Direction face) {
+        if (modelData != null && face != null && resolveModelDataAccess()) {
+            try {
+                @SuppressWarnings({"rawtypes", "unchecked"})
+                ModelProperty<Object> property = (ModelProperty) modelDataPropertyField.get(null);
+                Object betterGrassifyData = modelData.get(property);
+                if (betterGrassifyData != null) {
+                    Object value = modelDataSpritesMethod.invoke(betterGrassifyData);
+                    if (value instanceof TextureAtlasSprite[] sprites) {
+                        int index = face.get2DDataValue();
+                        if (index >= 0 && index < sprites.length && sprites[index] != null) {
+                            return sprites[index];
+                        }
+                    }
+                }
+            } catch (IllegalAccessException | InvocationTargetException | LinkageError | RuntimeException exception) {
+                if (!modelDataWarningLogged) {
+                    modelDataWarningLogged = true;
+                    LOGGER.warn("[Mod Compat] Could not read BetterGrassify's per-face snow sprites; using its snow sprite fallback.", exception);
+                }
+            }
+        }
+
+        return getBetterGrassifySnowSprite();
+    }
+
+    /**
+     * BetterGrassify 1.8.8 uses SpriteCalculator.calculateSprite on the snow
+     * layer's UP face for its snow-side retexturing.
      */
     public static TextureAtlasSprite getBetterGrassifySnowSprite() {
         if (resolveSpriteCalculatorMethod()) {
@@ -194,6 +230,34 @@ public final class BetterGrassifyEclipticSnowCompat {
                 spriteLookupComplete = true;
             }
             return spriteCalculatorMethod != null;
+        }
+    }
+
+    private static boolean resolveModelDataAccess() {
+        if (modelDataLookupComplete) {
+            return modelDataPropertyField != null && modelDataSpritesMethod != null;
+        }
+
+        synchronized (BetterGrassifyEclipticSnowCompat.class) {
+            if (modelDataLookupComplete) {
+                return modelDataPropertyField != null && modelDataSpritesMethod != null;
+            }
+
+            try {
+                Class<?> modelDataClass = loadOptionalClass(
+                        "dev.ultimatchamp.bettergrass.model.BetterGrassifyModelData"
+                );
+                modelDataPropertyField = modelDataClass.getField("PROPERTY");
+                modelDataSpritesMethod = modelDataClass.getMethod("sprites");
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
+                if (!modelDataWarningLogged) {
+                    modelDataWarningLogged = true;
+                    LOGGER.warn("[Mod Compat] BetterGrassify's per-face ModelData API could not be resolved; using its snow sprite fallback.", exception);
+                }
+            } finally {
+                modelDataLookupComplete = true;
+            }
+            return modelDataPropertyField != null && modelDataSpritesMethod != null;
         }
     }
 
