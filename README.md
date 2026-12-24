@@ -4,6 +4,7 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 
 ## Integrations
 
+- **BetterGrassify Reforged 1.8.8 + Ecliptic Seasons 0.15.6.2** — treats Ecliptic's seasonal snow as a neighboring snow layer for BetterGrassify. The compatibility query respects BetterGrassify's `LAMBDA` / `OPTIFINE` mode and the enabled `snow` layer; Ecliptic's near-light cutoff is bypassed only while that query runs. Ecliptic Seasons MultiMod Patch 0.32.2 is optional.
 - **Swivel + Spatial GUI** — hides the Orbit Camera crosshair in 3D interfaces.
 - **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — disables Orbit Camera and bypasses Spatial GUI for every screen while riding a FAUNA mount. Inventories, EMI recipe pages, QuestLog and other mod screens all stay in normal 2D.
 - **Swivel + Interactic Renewed** — fixes aiming and one-click pickup of dropped items with Orbit Camera.
@@ -117,6 +118,7 @@ MIT.
 
 ## Интеграции
 
+- **BetterGrassify Reforged 1.8.8 + Ecliptic Seasons 0.15.6.2** — учитывает сезонный снег Ecliptic как соседний слой снега для BetterGrassify. Проверка соблюдает режимы `LAMBDA` / `OPTIFINE` и настройку включённого слоя `snow`; ограничение Ecliptic по яркости обходится только на время этого запроса. Ecliptic Seasons MultiMod Patch 0.32.2 остаётся необязательным.
 - **Swivel + Spatial GUI** — скрывает прицел Orbit Camera в 3D-интерфейсах.
 - **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — отключает Orbit Camera и полностью исключает Spatial GUI при езде на драконе. Инвентарь, рецепты EMI, QuestLog и любые другие интерфейсы открываются в обычном 2D.
 - **Swivel + Interactic Renewed** — исправляет наведение и подбор выброшенных предметов одним нажатием ПКМ при использовании Orbit Camera.
@@ -177,6 +179,9 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 
 ## Поддерживаемые версии
 
+- BetterGrassify Reforged: 1.8.8 (необязательный)
+- Ecliptic Seasons: 0.15.6.2 (необязательный)
+- Ecliptic Seasons MultiMod Patch: 0.32.2 (необязательный)
 - Minecraft: 1.21.1
 - NeoForge: 21.1.x
 - Swivel: 1.2.0+mc1.21-1.21.1
