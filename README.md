@@ -4,6 +4,7 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 
 ## Integrations
 
+- **Ecliptic Seasons 0.15.6.2 + MultiMod Patch 0.32.2 + BetterGrassify 1.8.8** — bridges Ecliptic's seasonal snow overlays into BetterGrassify's Better Snow neighbor check. The ghost snow layer stays visible even where Ecliptic hides its own overlay near light sources; the light cutoff is bypassed only during this compatibility query, and no world blocks are changed.
 - **Swivel + Spatial GUI** — hides the Orbit Camera crosshair in 3D interfaces.
 - **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — disables Orbit Camera and bypasses Spatial GUI for every screen while riding a FAUNA mount. Inventories, EMI recipe pages, QuestLog and other mod screens all stay in normal 2D.
 - **Swivel + Interactic Renewed** — fixes aiming and one-click pickup of dropped items with Orbit Camera.
@@ -69,6 +70,9 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 
 ## Supported versions
 
+- Ecliptic Seasons: 0.15.6.2 (optional)
+- Ecliptic Seasons MultiMod Patch: 0.32.2 (optional)
+- BetterGrassify: 1.8.8 (optional)
 - Minecraft: 1.21.1
 - NeoForge: 21.1.x
 - Swivel: 1.2.0+mc1.21-1.21.1
@@ -117,6 +121,7 @@ MIT.
 
 ## Интеграции
 
+- **Ecliptic Seasons 0.15.6.2 + MultiMod Patch 0.32.2 + BetterGrassify 1.8.8** — передаёт BetterGrassify информацию о сезонном снеге Ecliptic Seasons. Собственный слой Better Snow остаётся видимым даже там, где Ecliptic скрывает своё покрытие рядом с источниками света. Проверка освещённости обходится только для этого запроса; реальные блоки мира не меняются.
 - **Swivel + Spatial GUI** — скрывает прицел Orbit Camera в 3D-интерфейсах.
 - **Book of Dragons 1.4.2 + FAUNA Engine 1.3 + Swivel + Spatial GUI** — отключает Orbit Camera и полностью исключает Spatial GUI при езде на драконе. Инвентарь, рецепты EMI, QuestLog и любые другие интерфейсы открываются в обычном 2D.
 - **Swivel + Interactic Renewed** — исправляет наведение и подбор выброшенных предметов одним нажатием ПКМ при использовании Orbit Camera.
@@ -177,6 +182,9 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 
 ## Поддерживаемые версии
 
+- Ecliptic Seasons: 0.15.6.2 (необязательный)
+- Ecliptic Seasons MultiMod Patch: 0.32.2 (необязательный)
+- BetterGrassify: 1.8.8 (необязательный)
 - Minecraft: 1.21.1
 - NeoForge: 21.1.x
 - Swivel: 1.2.0+mc1.21-1.21.1
