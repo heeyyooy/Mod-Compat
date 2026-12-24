@@ -2,10 +2,13 @@ package ru.heeyyooy.modcompat.compat;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.ModList;
@@ -13,10 +16,13 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.neoforge.client.model.data.ModelProperty;
 import org.slf4j.Logger;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.ArrayDeque;
 import java.util.Collection;
+import java.util.Deque;
 import java.util.List;
 
 /**
@@ -39,9 +45,159 @@ public final class BetterGrassifyEclipticSnowCompat {
     private static volatile boolean modelDataLookupComplete;
     private static volatile boolean modelDataWarningLogged;
 
+    private static volatile Constructor<?> modelProviderConstructor;
+    private static volatile Method modelProviderGetModelDataMethod;
+    private static volatile boolean modelProviderLookupComplete;
+    private static volatile boolean modelProviderWarningLogged;
+
+    private static final ThreadLocal<Deque<SnowRenderContext>> SNOW_RENDER_CONTEXTS =
+            ThreadLocal.withInitial(ArrayDeque::new);
+
     private static volatile boolean overlayActivationLogged;
 
     private BetterGrassifyEclipticSnowCompat() {
+    }
+
+    /**
+     * Tracks the real world position while Ecliptic Seasons renders a seasonal
+     * snow model. BetterGrassify's own getModelData method needs this context
+     * to evaluate horizontal neighbours exactly as it does for normal blocks.
+     */
+    public static void pushSnowRenderContext(BlockAndTintGetter level, BlockPos pos, BlockState state) {
+        SNOW_RENDER_CONTEXTS.get().push(new SnowRenderContext(level, pos, state));
+    }
+
+    public static void popSnowRenderContext() {
+        Deque<SnowRenderContext> contexts = SNOW_RENDER_CONTEXTS.get();
+        if (!contexts.isEmpty()) {
+            contexts.pop();
+        }
+        if (contexts.isEmpty()) {
+            SNOW_RENDER_CONTEXTS.remove();
+        }
+    }
+
+    /**
+     * Creates BetterGrassify's native model-data provider around the Ecliptic
+     * seasonal model. snowyVariant=true selects the same BetterGrassify path
+     * used for snowy grass-block models.
+     */
+    public static Object createBetterGrassifyModelDataProvider(BakedModel model) {
+        if (model == null || !ModList.get().isLoaded("bettergrass") || !resolveModelDataProvider()) {
+            return null;
+        }
+
+        try {
+            return modelProviderConstructor.newInstance(model, "minecraft:grass_block", true);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
+            if (!modelProviderWarningLogged) {
+                modelProviderWarningLogged = true;
+                LOGGER.warn("[Mod Compat] Could not create BetterGrassify's native snowy-grass model-data provider.", exception);
+            }
+            return null;
+        }
+    }
+
+    /**
+     * Runs BetterGrassify 1.8.8's actual getModelData implementation for the
+     * current Ecliptic block position. Its per-direction sprites are therefore
+     * present only where BetterGrassify's neighbour/snow checks allow a join.
+     */
+    public static ModelData getBetterGrassifyModelData(
+            Object provider,
+            BlockState state,
+            ModelData originalModelData
+    ) {
+        if (provider == null || state == null || !state.is(Blocks.GRASS_BLOCK)
+                || !resolveModelDataProvider()) {
+            return originalModelData;
+        }
+
+        Deque<SnowRenderContext> contexts = SNOW_RENDER_CONTEXTS.get();
+        if (contexts.isEmpty()) {
+            return originalModelData;
+        }
+
+        SnowRenderContext context = contexts.peek();
+        if (context == null || context.level == null || context.pos == null
+                || context.state == null || !context.state.is(Blocks.GRASS_BLOCK)) {
+            return originalModelData;
+        }
+
+        if (!context.calculated) {
+            context.calculated = true;
+            try {
+                Object result = modelProviderGetModelDataMethod.invoke(
+                        provider,
+                        context.level,
+                        context.pos,
+                        state,
+                        originalModelData == null ? ModelData.EMPTY : originalModelData
+                );
+                if (result instanceof ModelData betterGrassifyData) {
+                    context.modelData = betterGrassifyData;
+                }
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
+                if (!modelProviderWarningLogged) {
+                    modelProviderWarningLogged = true;
+                    LOGGER.warn("[Mod Compat] BetterGrassify's native snowy-grass neighbour calculation failed.", exception);
+                }
+            }
+        }
+
+        return context.modelData == null ? originalModelData : context.modelData;
+    }
+
+    private static boolean resolveModelDataProvider() {
+        if (modelProviderLookupComplete) {
+            return modelProviderConstructor != null && modelProviderGetModelDataMethod != null;
+        }
+
+        synchronized (BetterGrassifyEclipticSnowCompat.class) {
+            if (modelProviderLookupComplete) {
+                return modelProviderConstructor != null && modelProviderGetModelDataMethod != null;
+            }
+
+            try {
+                Class<?> providerClass = loadOptionalClass(
+                        "dev.ultimatchamp.bettergrass.model.BetterGrassifyBakedModel"
+                );
+                modelProviderConstructor = providerClass.getConstructor(
+                        BakedModel.class,
+                        String.class,
+                        boolean.class
+                );
+                modelProviderGetModelDataMethod = providerClass.getMethod(
+                        "getModelData",
+                        BlockAndTintGetter.class,
+                        BlockPos.class,
+                        BlockState.class,
+                        ModelData.class
+                );
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
+                if (!modelProviderWarningLogged) {
+                    modelProviderWarningLogged = true;
+                    LOGGER.warn("[Mod Compat] BetterGrassify's native snowy-grass model-data API could not be resolved.", exception);
+                }
+            } finally {
+                modelProviderLookupComplete = true;
+            }
+            return modelProviderConstructor != null && modelProviderGetModelDataMethod != null;
+        }
+    }
+
+    private static final class SnowRenderContext {
+        private final BlockAndTintGetter level;
+        private final BlockPos pos;
+        private final BlockState state;
+        private ModelData modelData;
+        private boolean calculated;
+
+        private SnowRenderContext(BlockAndTintGetter level, BlockPos pos, BlockState state) {
+            this.level = level;
+            this.pos = pos == null ? null : pos.immutable();
+            this.state = state;
+        }
     }
 
     /**
@@ -100,10 +256,13 @@ public final class BetterGrassifyEclipticSnowCompat {
      * for this block in ModelData. Fall back to BetterGrassify's snow sprite
      * for Ecliptic-only seasonal snow that has no BetterGrassify model data.
      */
-    public static TextureAtlasSprite getBetterGrassifySnowSprite(ModelData modelData, Direction face) {
-        TextureAtlasSprite snowSprite = getBetterGrassifySnowSprite();
-        if (snowSprite == null || modelData == null || face == null || !resolveModelDataAccess()) {
-            return snowSprite;
+    public static TextureAtlasSprite getBetterGrassifySnowSprite(
+            ModelData modelData,
+            Direction face,
+            TextureAtlasSprite expectedSnowSprite
+    ) {
+        if (expectedSnowSprite == null || modelData == null || face == null || !resolveModelDataAccess()) {
+            return null;
         }
 
         try {
@@ -114,7 +273,7 @@ public final class BetterGrassifyEclipticSnowCompat {
                 Object value = modelDataSpritesMethod.invoke(betterGrassifyData);
                 if (value instanceof TextureAtlasSprite[] sprites) {
                     int index = face.get2DDataValue();
-                    if (index >= 0 && index < sprites.length && sprites[index] == snowSprite) {
+                    if (index >= 0 && index < sprites.length && sprites[index] == expectedSnowSprite) {
                         return sprites[index];
                     }
                 }
@@ -122,11 +281,12 @@ public final class BetterGrassifyEclipticSnowCompat {
         } catch (IllegalAccessException | InvocationTargetException | LinkageError | RuntimeException exception) {
             if (!modelDataWarningLogged) {
                 modelDataWarningLogged = true;
-                LOGGER.warn("[Mod Compat] Could not read BetterGrassify's per-face snow sprites; using its snow sprite fallback.", exception);
+                LOGGER.warn("[Mod Compat] Could not read BetterGrassify's directional snowy-grass model data.", exception);
             }
         }
 
-        return snowSprite;
+        // No BetterGrassify snow sprite for this face means no side overlay.
+        return null;
     }
 
     /**
