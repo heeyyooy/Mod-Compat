@@ -40,7 +40,8 @@
     "SwivelFishingCinematicMixin",
     "SwivelFirstPersonHandPoseMixin",
     "SwivelMountedFirstPersonCrosshairMixin",
-    "IronsArtificeMountedAimMixin"
+    "IronsArtificeMountedAimMixin",
+    "SwivelMountedHorseRiderRotationMixin"
   ],
   "injectors": {
     "defaultRequire": 1
