@@ -37,7 +37,10 @@
     "SpatialGuiDragonRidingMixin",
     "SpatialGuiDragonRendererMixin",
     "SwivelDragonFlightMixin",
-    "SwivelFishingCinematicMixin"
+    "SwivelFishingCinematicMixin",
+    "SwivelFirstPersonHandPoseMixin",
+    "SwivelMountedFirstPersonCrosshairMixin",
+    "IronsArtificeMountedAimMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -36,6 +36,12 @@ public final class SwivelAimBridge {
     private static Method activeMethod;
     private static Method beginAimMethod;
     private static Method endAimMethod;
+    private static Method freeLookMethod;
+    private static Method freeLookActiveMethod;
+    private static Method freeLookLookingMethod;
+
+    private static boolean mountedFirstPersonFreeLookWasActive;
+    private static boolean mountedFirstPersonFreeLookWasLooking;
 
     // Keep the last Orbit Camera direction briefly so delayed server particle packets still
     // use the aim that was active when the spell/attack was released.
@@ -64,10 +70,83 @@ public final class SwivelAimBridge {
     private SwivelAimBridge() {
     }
 
+    /**
+     * True while Swivel's first-person Free Look is active, including its smooth return.
+     * The Free Look API is queried reflectively so Swivel remains an optional dependency and
+     * older versions without this API continue to load.
+     */
+    public static boolean isFirstPersonFreeLookActive(Entity entity) {
+        Minecraft minecraft = Minecraft.getInstance();
+        return entity != null
+                && entity == minecraft.player
+                && minecraft.screen == null
+                && minecraft.options.getCameraType().isFirstPerson()
+                && ModList.get().isLoaded("swivel")
+                && queryFreeLookState(freeLookActiveMethod);
+    }
 
+    /** True only while the Free Look key is held, not during the return animation. */
+    private static boolean isFirstPersonFreeLookLooking(Entity entity) {
+        Minecraft minecraft = Minecraft.getInstance();
+        return entity != null
+                && entity == minecraft.player
+                && minecraft.screen == null
+                && minecraft.options.getCameraType().isFirstPerson()
+                && ModList.get().isLoaded("swivel")
+                && queryFreeLookState(freeLookLookingMethod);
+    }
+
+    public static boolean isMountedFirstPersonFreeLookActive(Entity entity) {
+        return isMountedOnHorse(entity) && isFirstPersonFreeLookActive(entity);
+    }
+
+    public static boolean isMountedFirstPersonFreeLookLooking(Entity entity) {
+        return isMountedOnHorse(entity) && isFirstPersonFreeLookLooking(entity);
+    }
 
     /**
-     * Replaces the mounted Orbit crosshair target with a ray cast from the actual rendered
+     * Direction supplied to Irons' Artifice's local shot calculation and server packet.
+     * Its InputHandler uses LocalPlayer.getLookAngle() for both paths; during mounted first-
+     * person Free Look that is not necessarily the rendered camera direction.
+     */
+    public static Vec3 ironsArtificeShotDirection(Entity shooter, Vec3 fallback) {
+        if (!isMountedFirstPersonFreeLookActive(shooter)) {
+            return fallback;
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+        var camera = minecraft.gameRenderer.getMainCamera();
+        if (!camera.isInitialized() || camera.getEntity() != shooter) {
+            return fallback;
+        }
+
+        var look = camera.getLookVector();
+        Vec3 direction = new Vec3(look.x, look.y, look.z);
+        return direction.lengthSqr() > 1.0E-8D ? direction.normalize() : fallback;
+    }
+
+    private static boolean queryFreeLookState(Method stateMethod) {
+        resolveApi();
+        Method getter = freeLookMethod;
+        Method method = stateMethod;
+        if (getter == null || method == null) {
+            return false;
+        }
+
+        try {
+            Object freeLook = getter.invoke(null);
+            return freeLook != null && Boolean.TRUE.equals(method.invoke(freeLook));
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return false;
+        }
+    }
+
+    private static boolean isMountedAimCameraActive(Entity entity) {
+        return isOrbitThirdPersonActive(entity) || isMountedFirstPersonFreeLookActive(entity);
+    }
+
+    /**
+     * Replaces the mounted crosshair target with a ray cast from the actual rendered camera.
      * camera. Vanilla 1.21.1 still calculates the target along the rider's entity look vector,
      * which differs from Swivel's independently rotated Orbit camera.
      *
@@ -79,7 +158,7 @@ public final class SwivelAimBridge {
         Player rider = minecraft.player;
         if (rider == null || minecraft.level == null
                 || !isMountedOnHorse(rider)
-                || !isOrbitThirdPersonActive(rider)) {
+                || !isMountedAimCameraActive(rider)) {
             return;
         }
 
@@ -665,6 +744,50 @@ public final class SwivelAimBridge {
         }
 
         if (isMountedOnHorse(player)) {
+            if (isMountedFirstPersonFreeLookActive(player)) {
+                AimRotation aim = readMountedOrbitAim(player);
+                if (aim != null) {
+                    extendMountedCombatState(player, MOUNTED_ACTION_RELEASE_GRACE_TICKS, aim);
+
+                    if (isMountedFirstPersonFreeLookLooking(player)) {
+                        // While Alt is held, the rider turns with the first-person camera.
+                        // The mounted state preserves the horse's independent steering yaw.
+                        applyRotation(player, aim.yaw(), aim.pitch());
+                        mountedFirstPersonFreeLookWasLooking = true;
+                    } else {
+                        // Swivel is smoothly returning the camera to the player's base view.
+                        // Restore the rider's base rotation once, then let the visible head/body
+                        // follow the returning camera until Free Look becomes inactive.
+                        if (mountedFirstPersonFreeLookWasLooking) {
+                            MountedCombatState state = mountedCombatState;
+                            if (state != null && state.vehicle() == player.getVehicle()) {
+                                player.setYRot(state.vehicleYaw());
+                                player.setXRot(state.vehiclePitch());
+                                player.yRotO = state.vehicleYaw();
+                                player.xRotO = state.vehiclePitch();
+                            }
+                            mountedFirstPersonFreeLookWasLooking = false;
+                        }
+
+                        if (player instanceof LivingEntity living) {
+                            living.setYHeadRot(aim.yaw());
+                            living.setYBodyRot(aim.yaw());
+                        }
+                    }
+
+                    // Keep the remote player model aligned with the first-person view,
+                    // while the custom mounted-state payload prevents the horse from turning.
+                    sendRotationPacket(minecraft, player, aim.yaw(), aim.pitch());
+                    mountedFirstPersonFreeLookWasActive = true;
+                }
+                return;
+            }
+
+            if (mountedFirstPersonFreeLookWasActive) {
+                finishMountedFirstPersonFreeLook(player);
+                return;
+            }
+
             if (isMountedCombatInputActive(minecraft)) {
                 AimRotation aim = readMountedOrbitAim(player);
                 if (aim != null) {
@@ -675,6 +798,11 @@ public final class SwivelAimBridge {
 
             // Allow the short release window to expire naturally; the model follows the horse.
             updateMountedCombatState(player);
+            return;
+        }
+
+        if (mountedFirstPersonFreeLookWasActive) {
+            finishMountedFirstPersonFreeLook(player);
             return;
         }
 
@@ -689,6 +817,24 @@ public final class SwivelAimBridge {
 
         applyRotation(player, aim.yaw(), aim.pitch());
         sendRotationPacket(minecraft, player, aim.yaw(), aim.pitch());
+    }
+
+    private static void finishMountedFirstPersonFreeLook(Entity rider) {
+        MountedCombatState state = mountedCombatState;
+        if (state != null && rider.getVehicle() == state.vehicle()) {
+            // Free Look has completed its return. Restore the rider to the horse heading
+            // and stop sending the temporary camera rotation to other players.
+            applyRotation(rider, state.vehicleYaw(), state.vehiclePitch());
+            sendRotationPacket(Minecraft.getInstance(), rider,
+                    state.vehicleYaw(), state.vehiclePitch());
+        }
+
+        if (rider instanceof Player player) {
+            MountedHorseCombatState.clear(player);
+        }
+        mountedCombatState = null;
+        mountedFirstPersonFreeLookWasActive = false;
+        mountedFirstPersonFreeLookWasLooking = false;
     }
 
     /**
@@ -711,6 +857,17 @@ public final class SwivelAimBridge {
         }
 
         if (isMountedOnHorse(player)) {
+            if (isMountedFirstPersonFreeLookActive(player)) {
+                AimRotation aim = readMountedOrbitAim(player);
+                if (aim != null) {
+                    SwivelServerboundMovementPacketAccessor accessor =
+                            (SwivelServerboundMovementPacketAccessor) (Object) packet;
+                    accessor.modcompat$setYRot(aim.yaw());
+                    accessor.modcompat$setXRot(aim.pitch());
+                }
+                return;
+            }
+
             if (isMountedCombatInputActive(minecraft)) {
                 beginMountedCombatAction(player);
             }
@@ -878,7 +1035,7 @@ public final class SwivelAimBridge {
         Minecraft minecraft = Minecraft.getInstance();
         if (rider == null || rider != minecraft.player || minecraft.screen != null
                 || !isMountedOnHorse(rider) || aim == null
-                || !isOrbitThirdPersonActive(rider)) {
+                || !isMountedAimCameraActive(rider)) {
             return;
         }
 
@@ -924,10 +1081,17 @@ public final class SwivelAimBridge {
      */
     private static boolean isMountedCombatInputActive(Minecraft minecraft) {
         Entity player = minecraft.player;
-        return player != null
-                && minecraft.screen == null
-                && isMountedOnHorse(player)
-                && isOrbitThirdPersonActive(player)
+        if (player == null || minecraft.screen != null || !isMountedOnHorse(player)) {
+            return false;
+        }
+
+        // Mounted first-person Free Look is a continuous aiming mode, not just camera panning.
+        // Keep the rider/horse split active while the key is held and throughout its smooth return.
+        if (isMountedFirstPersonFreeLookActive(player)) {
+            return true;
+        }
+
+        return isOrbitThirdPersonActive(player)
                 // Match ShoulderSurfing: the attack button is active even when swinging into air.
                 && (minecraft.options.keyAttack.isDown() || isAimLockActive(minecraft));
     }
@@ -947,7 +1111,7 @@ public final class SwivelAimBridge {
         Minecraft minecraft = Minecraft.getInstance();
         MountedCombatState current = mountedCombatState;
         if (rider == null || rider != minecraft.player || minecraft.screen != null
-                || !isMountedOnHorse(rider) || !isOrbitThirdPersonActive(rider)) {
+                || !isMountedOnHorse(rider)) {
             mountedCombatState = null;
             if (rider instanceof Player player) {
                 MountedHorseCombatState.clear(player);
@@ -1325,7 +1489,7 @@ public final class SwivelAimBridge {
     }
 
     private static AimRotation readMountedOrbitAim(Entity entity) {
-        return isOrbitThirdPersonActive(entity) ? readOrbitAim(entity) : null;
+        return isMountedAimCameraActive(entity) ? readOrbitAim(entity) : null;
     }
 
     private static void rememberParticleAim(Entity entity, float yaw, float pitch) {
@@ -1476,6 +1640,20 @@ public final class SwivelAimBridge {
                 activeMethod = runtime.getMethod("active");
                 beginAimMethod = runtime.getMethod("beginAim", float.class);
                 endAimMethod = runtime.getMethod("endAim");
+
+                // Swivel 1.3.0 exposes FreeLook separately from Orbit active().
+                // Keep it optional so the existing Orbit integration still works with
+                // Swivel versions that do not provide the FreeLook API.
+                try {
+                    freeLookMethod = runtime.getMethod("freeLook");
+                    Class<?> freeLookType = freeLookMethod.getReturnType();
+                    freeLookActiveMethod = freeLookType.getMethod("active");
+                    freeLookLookingMethod = freeLookType.getMethod("looking");
+                } catch (ReflectiveOperationException ignored) {
+                    freeLookMethod = null;
+                    freeLookActiveMethod = null;
+                    freeLookLookingMethod = null;
+                }
             } catch (ReflectiveOperationException | LinkageError ignored) {
                 // Swivel is optional and may not expose this API in every version.
             } finally {
