@@ -1,253 +1,199 @@
 package ru.heeyyooy.modcompat.compat;
 
 import com.mojang.logging.LogUtils;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.client.model.data.ModelData;
 import org.slf4j.Logger;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.Collection;
+import java.util.List;
 
 /**
- * Coordinates the side geometry of Ecliptic Seasons' snowy grass model with
- * BetterGrassify's Better Snow overlay. No synthetic neighbor states are used.
+ * Reads BetterGrassify Reforged 1.8.8's actual config and its own snow sprite.
+ * The optional mod is accessed reflectively so Mod Compat remains standalone.
  */
 public final class BetterGrassifyEclipticSnowCompat {
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    private static final ThreadLocal<Integer> LIGHT_CUTOFF_BYPASS_DEPTH =
-            ThreadLocal.withInitial(() -> 0);
+    private static volatile Method configLoadMethod;
+    private static volatile boolean configLookupComplete;
+    private static volatile boolean configWarningLogged;
 
-    private static volatile Method eclipticCanSnowy;
-    private static volatile boolean eclipticLookupComplete;
-    private static volatile boolean eclipticLookupWarningLogged;
-    private static volatile boolean eclipticInvocationWarningLogged;
+    private static volatile Method spriteCalculatorMethod;
+    private static volatile boolean spriteLookupComplete;
+    private static volatile boolean spriteWarningLogged;
 
-    private static volatile Method betterGrassifyCanHaveGhostSnowLayer;
-    private static volatile Method betterGrassifyCanHaveGhostLayer;
-    private static volatile Method betterGrassifyGetLayerNeighbour;
-    private static volatile boolean betterGrassifyLookupComplete;
-    private static volatile boolean betterGrassifyLookupWarningLogged;
-    private static volatile boolean betterGrassifyInvocationWarningLogged;
-
-    private static volatile boolean integrationLogged;
+    private static volatile boolean overlayActivationLogged;
 
     private BetterGrassifyEclipticSnowCompat() {
     }
 
     /**
-     * True only when this is a grass block, Ecliptic is actually rendering its
-     * seasonal snow model here, and BetterGrassify's own snow-layer checks say
-     * that a ghost snow overlay will be rendered on this block.
+     * Ecliptic calls its snowy-model renderer only for blocks that currently
+     * have seasonal snow. Apply BetterGrassify's side sprite only to grass,
+     * and only while BetterGrassify's own grass/snow options are enabled.
      */
-    public static boolean shouldInsetEclipticGrassSideSnow(
-            BlockAndTintGetter level,
-            BlockPos pos,
-            BlockState state
-    ) {
-        if (level == null || pos == null || state == null
-                || !state.is(Blocks.GRASS_BLOCK)
+    public static boolean shouldApplyBetterGrassifySnowSides(BlockState state) {
+        if (state == null || !state.is(Blocks.GRASS_BLOCK)
                 || !ModList.get().isLoaded("bettergrass")
-                || !ModList.get().isLoaded("eclipticseasons")) {
-            return false;
-        }
-
-        if (!betterGrassifyWillRenderSnowOverlay(level, pos)
-                || !isEclipticSeasonalSnow(level, pos)) {
-            return false;
-        }
-
-        if (!integrationLogged) {
-            integrationLogged = true;
-            LOGGER.info("[Mod Compat] BetterGrassify / Ecliptic Seasons grass side-overlay compatibility is active.");
-        }
-        return true;
-    }
-
-    /**
-     * Checks BetterGrassify's native ghost-snow predicate. This preserves its
-     * own mode, snow-neighbor, shape, support, whitelist and exclusion rules.
-     */
-    private static boolean betterGrassifyWillRenderSnowOverlay(
-            BlockAndTintGetter level,
-            BlockPos pos
-    ) {
-        if (!resolveBetterGrassifyMethods()) {
+                || !ModList.get().isLoaded("eclipticseasons")
+                || !resolveConfigLoadMethod()) {
             return false;
         }
 
         try {
-            if (betterGrassifyCanHaveGhostSnowLayer != null) {
-                return Boolean.TRUE.equals(
-                        betterGrassifyCanHaveGhostSnowLayer.invoke(null, level, pos)
-                );
-            }
-
-            if (betterGrassifyCanHaveGhostLayer == null
-                    || betterGrassifyGetLayerNeighbour == null
-                    || !Boolean.TRUE.equals(betterGrassifyCanHaveGhostLayer.invoke(null, level, pos))) {
+            Object config = configLoadMethod.invoke(null);
+            if (config == null) {
                 return false;
             }
 
-            Object neighbour = betterGrassifyGetLayerNeighbour.invoke(null, level, pos);
-            return neighbour instanceof BlockState neighbourState && isSnowState(neighbourState);
-        } catch (InvocationTargetException | IllegalAccessException | LinkageError | RuntimeException exception) {
-            if (!betterGrassifyInvocationWarningLogged) {
-                betterGrassifyInvocationWarningLogged = true;
-                LOGGER.warn("[Mod Compat] BetterGrassify's native Better Snow predicate could not be evaluated; Ecliptic side adjustment is skipped.", exception);
+            Object general = config.getClass().getField("general").get(config);
+            Object betterSnow = config.getClass().getField("betterSnow").get(config);
+            Object blocks = general.getClass().getField("blocks").get(general);
+
+            Object betterGrassMode = general.getClass().getField("betterGrassMode").get(general);
+            Object betterSnowMode = betterSnow.getClass().getField("betterSnowMode").get(betterSnow);
+            Object grassBlocks = blocks.getClass().getField("grassBlocks").get(blocks);
+            Object snowyGrass = blocks.getClass().getField("snowy").get(blocks);
+            Object configuredLayers = betterSnow.getClass().getField("snowLayers").get(betterSnow);
+
+            boolean enabled = betterGrassMode != null
+                    && !"OFF".equals(betterGrassMode.toString())
+                    && betterSnowMode != null
+                    && !"OFF".equals(betterSnowMode.toString())
+                    && Boolean.TRUE.equals(grassBlocks)
+                    && Boolean.TRUE.equals(snowyGrass)
+                    && configuredLayers instanceof Collection<?> layers
+                    && layers.contains("snow");
+
+            if (enabled && !overlayActivationLogged) {
+                overlayActivationLogged = true;
+                LOGGER.info("[Mod Compat] Ecliptic snowy grass is using BetterGrassify's native snow-side sprite.");
+            }
+            return enabled;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
+            if (!configWarningLogged) {
+                configWarningLogged = true;
+                LOGGER.warn("[Mod Compat] Could not read BetterGrassify Reforged 1.8.8 settings; its Ecliptic side overlay is disabled.", exception);
             }
             return false;
         }
     }
 
-    private static boolean isSnowState(BlockState state) {
-        return state.is(Blocks.SNOW)
-                || state.is(Blocks.SNOW_BLOCK)
-                || state.is(Blocks.POWDER_SNOW);
+    /**
+     * Uses BetterGrassify's own SpriteCalculator with the vanilla snow layer
+     * state. In BetterGrassify 1.8.8 this is the exact sprite source used when
+     * it retextures horizontal block faces for Better Snow.
+     */
+    public static TextureAtlasSprite getBetterGrassifySnowSprite() {
+        if (resolveSpriteCalculatorMethod()) {
+            try {
+                Object sprite = spriteCalculatorMethod.invoke(
+                        null,
+                        Blocks.SNOW.defaultBlockState(),
+                        Direction.UP,
+                        RandomSource.create()
+                );
+                if (sprite instanceof TextureAtlasSprite texture) {
+                    return texture;
+                }
+            } catch (InvocationTargetException | IllegalAccessException | LinkageError | RuntimeException exception) {
+                if (!spriteWarningLogged) {
+                    spriteWarningLogged = true;
+                    LOGGER.warn("[Mod Compat] BetterGrassify's SpriteCalculator failed; trying the vanilla snow model as a fallback.", exception);
+                }
+            }
+        }
+
+        return getVanillaSnowTopSprite();
     }
 
-    /**
-     * Checks Ecliptic's own seasonal-snow predicate. Its near-light cutoff is
-     * bypassed only for this check, not for normal Ecliptic rendering.
-     */
-    public static boolean isEclipticSeasonalSnow(BlockAndTintGetter level, BlockPos pos) {
-        if (level == null || pos == null
-                || !ModList.get().isLoaded("eclipticseasons")) {
-            return false;
-        }
-
-        BlockState state = level.getBlockState(pos);
-        if (state.isAir()) {
-            return false;
-        }
-
-        Method method = resolveEclipticCanSnowy();
-        if (method == null) {
-            return false;
-        }
-
-        int previousDepth = LIGHT_CUTOFF_BYPASS_DEPTH.get();
-        LIGHT_CUTOFF_BYPASS_DEPTH.set(previousDepth + 1);
+    private static TextureAtlasSprite getVanillaSnowTopSprite() {
         try {
-            Object result = method.invoke(
-                    null,
-                    level,
-                    pos,
-                    state,
-                    state.getSeed(pos),
-                    new BlockPos.MutableBlockPos(pos.getX(), pos.getY(), pos.getZ())
-            );
-            return Boolean.TRUE.equals(result);
-        } catch (InvocationTargetException | IllegalAccessException | LinkageError | RuntimeException exception) {
-            if (!eclipticInvocationWarningLogged) {
-                eclipticInvocationWarningLogged = true;
-                LOGGER.warn("[Mod Compat] Ecliptic Seasons could not evaluate seasonal snow for the BetterGrassify side-overlay check.", exception);
+            BlockState snow = Blocks.SNOW.defaultBlockState();
+            List<BakedQuad> quads = Minecraft.getInstance()
+                    .getBlockRenderer()
+                    .getBlockModelShaper()
+                    .getBlockModel(snow)
+                    .getQuads(snow, Direction.UP, RandomSource.create(), ModelData.EMPTY, null);
+
+            if (!quads.isEmpty()) {
+                return quads.getFirst().getSprite();
             }
-            return false;
-        } finally {
-            if (previousDepth == 0) {
-                LIGHT_CUTOFF_BYPASS_DEPTH.remove();
-            } else {
-                LIGHT_CUTOFF_BYPASS_DEPTH.set(previousDepth);
+        } catch (LinkageError | RuntimeException exception) {
+            if (!spriteWarningLogged) {
+                spriteWarningLogged = true;
+                LOGGER.warn("[Mod Compat] Could not retrieve the vanilla snow top sprite for Ecliptic's snowy grass model.", exception);
             }
         }
+        return null;
     }
 
-    /**
-     * Queried by EclipticSeasonsSnowBrightnessMixin. True only inside the
-     * reflective ExtraModelManager.canSnowy call made above.
-     */
-    public static boolean shouldBypassEclipticLightCutoff() {
-        return LIGHT_CUTOFF_BYPASS_DEPTH.get() > 0;
-    }
-
-    private static Method resolveEclipticCanSnowy() {
-        if (eclipticLookupComplete) {
-            return eclipticCanSnowy;
+    private static boolean resolveConfigLoadMethod() {
+        if (configLookupComplete) {
+            return configLoadMethod != null;
         }
 
         synchronized (BetterGrassifyEclipticSnowCompat.class) {
-            if (eclipticLookupComplete) {
-                return eclipticCanSnowy;
+            if (configLookupComplete) {
+                return configLoadMethod != null;
             }
 
             try {
-                Class<?> manager = loadOptionalClass(
-                        "com.teamtea.eclipticseasons.client.core.ExtraModelManager"
+                Class<?> configClass = loadOptionalClass(
+                        "dev.ultimatchamp.bettergrass.config.BetterGrassifyConfig"
                 );
-                eclipticCanSnowy = manager.getMethod(
-                        "canSnowy",
-                        BlockAndTintGetter.class,
-                        BlockPos.class,
+                configLoadMethod = configClass.getMethod("load");
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
+                if (!configWarningLogged) {
+                    configWarningLogged = true;
+                    LOGGER.warn("[Mod Compat] BetterGrassify Reforged 1.8.8 config API could not be resolved.", exception);
+                }
+            } finally {
+                configLookupComplete = true;
+            }
+            return configLoadMethod != null;
+        }
+    }
+
+    private static boolean resolveSpriteCalculatorMethod() {
+        if (spriteLookupComplete) {
+            return spriteCalculatorMethod != null;
+        }
+
+        synchronized (BetterGrassifyEclipticSnowCompat.class) {
+            if (spriteLookupComplete) {
+                return spriteCalculatorMethod != null;
+            }
+
+            try {
+                Class<?> calculator = loadOptionalClass(
+                        "dev.ultimatchamp.bettergrass.util.SpriteCalculator"
+                );
+                spriteCalculatorMethod = calculator.getMethod(
+                        "calculateSprite",
                         BlockState.class,
-                        long.class,
-                        BlockPos.MutableBlockPos.class
+                        Direction.class,
+                        RandomSource.class
                 );
             } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
-                if (!eclipticLookupWarningLogged) {
-                    eclipticLookupWarningLogged = true;
-                    LOGGER.warn("[Mod Compat] Ecliptic Seasons 0.15.6.2 ExtraModelManager.canSnowy could not be resolved; side adjustment is disabled.", exception);
+                if (!spriteWarningLogged) {
+                    spriteWarningLogged = true;
+                    LOGGER.warn("[Mod Compat] BetterGrassify Reforged 1.8.8 SpriteCalculator could not be resolved; using the vanilla snow model.", exception);
                 }
             } finally {
-                eclipticLookupComplete = true;
+                spriteLookupComplete = true;
             }
-
-            return eclipticCanSnowy;
-        }
-    }
-
-    private static boolean resolveBetterGrassifyMethods() {
-        if (betterGrassifyLookupComplete) {
-            return betterGrassifyCanHaveGhostSnowLayer != null
-                    || (betterGrassifyCanHaveGhostLayer != null
-                    && betterGrassifyGetLayerNeighbour != null);
-        }
-
-        synchronized (BetterGrassifyEclipticSnowCompat.class) {
-            if (betterGrassifyLookupComplete) {
-                return betterGrassifyCanHaveGhostSnowLayer != null
-                        || (betterGrassifyCanHaveGhostLayer != null
-                        && betterGrassifyGetLayerNeighbour != null);
-            }
-
-            try {
-                Class<?> utils = loadOptionalClass(
-                        "dev.ultimatchamp.bettergrass.util.BetterSnowUtils"
-                );
-                try {
-                    betterGrassifyCanHaveGhostSnowLayer = utils.getMethod(
-                            "canHaveGhostSnowLayer",
-                            BlockAndTintGetter.class,
-                            BlockPos.class
-                    );
-                } catch (NoSuchMethodException ignored) {
-                    // Older BetterGrassify builds expose the two checks separately.
-                    betterGrassifyCanHaveGhostLayer = utils.getMethod(
-                            "canHaveGhostLayer",
-                            BlockAndTintGetter.class,
-                            BlockPos.class
-                    );
-                    betterGrassifyGetLayerNeighbour = utils.getMethod(
-                            "getLayerNeighbour",
-                            BlockAndTintGetter.class,
-                            BlockPos.class
-                    );
-                }
-            } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
-                if (!betterGrassifyLookupWarningLogged) {
-                    betterGrassifyLookupWarningLogged = true;
-                    LOGGER.warn("[Mod Compat] BetterGrassify Reforged 1.8.8 Better Snow checks could not be resolved; Ecliptic side adjustment is disabled.", exception);
-                }
-            } finally {
-                betterGrassifyLookupComplete = true;
-            }
-
-            return betterGrassifyCanHaveGhostSnowLayer != null
-                    || (betterGrassifyCanHaveGhostLayer != null
-                    && betterGrassifyGetLayerNeighbour != null);
+            return spriteCalculatorMethod != null;
         }
     }
 
@@ -259,7 +205,7 @@ public final class BetterGrassifyEclipticSnowCompat {
             try {
                 return Class.forName(name, false, contextLoader);
             } catch (ClassNotFoundException ignored) {
-                // Try the Mod Compat class loader below.
+                // Try Mod Compat's class loader below.
             }
         }
 
