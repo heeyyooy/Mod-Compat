@@ -15,14 +15,13 @@ import java.util.Collection;
 
 /**
  * Bridges Ecliptic Seasons' virtual seasonal snow into BetterGrassify's
- * neighbor lookup. The native BetterSnowRenderer surface checks are preserved.
+ * neighbor lookup and exposes the same seasonal-snow test to its renderer.
  */
 public final class BetterGrassifyEclipticSnowCompat {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     private static final ThreadLocal<Integer> LIGHT_CUTOFF_BYPASS_DEPTH =
             ThreadLocal.withInitial(() -> 0);
-    private static final ThreadLocal<BlockPos> LAST_VIRTUAL_SNOW_TARGET = new ThreadLocal<>();
 
     private static volatile Method eclipticCanSnowy;
     private static volatile boolean eclipticLookupComplete;
@@ -83,13 +82,11 @@ public final class BetterGrassifyEclipticSnowCompat {
      * state is used only as a model source by BetterSnowRenderer; no world
      * block state is changed.
      *
-     * Importantly, BetterSnowRenderer.canHaveGhostLayer() remains untouched,
-     * so BetterGrassify's native geometry, surface, whitelist, and exclusion
-     * checks still decide whether the model may be rendered at this position.
+     * BetterSnowRenderer.canHaveGhostLayer() remains untouched, so its native
+     * geometry, support, whitelist, and exclusion checks remain authoritative.
      */
     public static BlockState findCombinedSnowNeighbour(BlockAndTintGetter level, BlockPos selfPos) {
         if (level == null || selfPos == null || "OFF".equals(getBetterSnowMode())) {
-            LAST_VIRTUAL_SNOW_TARGET.remove();
             return null;
         }
 
@@ -97,27 +94,15 @@ public final class BetterGrassifyEclipticSnowCompat {
                 || isEclipticSeasonalSnow(level, selfPos.south())
                 || isEclipticSeasonalSnow(level, selfPos.east())
                 || isEclipticSeasonalSnow(level, selfPos.west())) {
-            LAST_VIRTUAL_SNOW_TARGET.set(selfPos.immutable());
             return Blocks.SNOW.defaultBlockState();
         }
 
-        LAST_VIRTUAL_SNOW_TARGET.remove();
         return null;
     }
 
     /**
-     * Consumed by BetterSnowRenderer immediately before it emits a ghost layer.
-     * This avoids repeating Ecliptic's seasonal-snow calculation just to decide
-     * whether this particular turf overlay needs a tiny depth offset.
-     */
-    public static boolean consumeVirtualSnowTarget(BlockPos pos) {
-        BlockPos target = LAST_VIRTUAL_SNOW_TARGET.get();
-        LAST_VIRTUAL_SNOW_TARGET.remove();
-        return target != null && target.equals(pos);
-    }
-
-    /**
-     * Checks Ecliptic's normal seasonal-snow rules for one neighboring block.
+     * Checks Ecliptic's own seasonal-snow predicate for a block. Called by the
+     * renderer only after BetterGrassify has decided to emit a ghost layer.
      * Ecliptic's near-light visibility cutoff is bypassed only for this call.
      */
     public static boolean isEclipticSeasonalSnow(BlockAndTintGetter level, BlockPos pos) {
