@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.BakedModelWrapper;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -23,7 +24,8 @@ import java.util.List;
  */
 @Mixin(value = BakedModelWrapper.class, remap = false)
 public abstract class EclipticSeasonsGrassBlockSnowModelMixin {
-    private static final String ECLIPTIC_SNOWY_GRASS_MODEL =
+    @Unique
+    private static final String modcompat$ECLIPTIC_SNOWY_GRASS_MODEL =
             "com.teamtea.eclipticseasons.client.model.SnowyBakedModelWrapper";
 
     @Inject(
@@ -44,22 +46,21 @@ public abstract class EclipticSeasonsGrassBlockSnowModelMixin {
         if (state == null
                 || !state.is(Blocks.GRASS_BLOCK)
                 || side == Direction.UP
-                || !this.getClass().getName().equals(ECLIPTIC_SNOWY_GRASS_MODEL)) {
+                || !this.getClass().getName().equals(modcompat$ECLIPTIC_SNOWY_GRASS_MODEL)) {
             return;
         }
 
         // Ecliptic replaces the complete grass-block model with
         // minecraft:block/grass_block_snow. Keep that replacement's snowy top,
-        // but restore vanilla grass-block quads on every other face so
-        // BetterGrassify's independent side snow overlay remains visible.
-        BlockState normalGrass = Blocks.GRASS_BLOCK.defaultBlockState();
+        // but restore the current vanilla grass-block face on every other side
+        // so BetterGrassify's independent ghost-snow geometry remains visible.
         BakedModel normalGrassModel = Minecraft.getInstance()
                 .getBlockRenderer()
-                .getBlockModel(normalGrass);
+                .getBlockModel(state);
 
         if (normalGrassModel != this) {
             cir.setReturnValue(normalGrassModel.getQuads(
-                    normalGrass,
+                    state,
                     side,
                     random,
                     modelData,
