@@ -28,16 +28,6 @@ jobs:
       - name: Build mod
         shell: pwsh
         run: ./gradlew.bat clean build
-      - name: Download BetterGrassify Reforged for exact compatibility inspection
-        shell: pwsh
-        run: ./gradlew.bat copyBetterGrassifyReforged
-      - name: Upload BetterGrassify inspection JAR
-        uses: actions/upload-artifact@v4
-        with:
-          name: BetterGrassify-Reforged-1.8.8-diagnostic
-          path: build/diagnostics/*.jar
-          if-no-files-found: error
-          retention-days: 1
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:

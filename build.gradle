@@ -10,17 +10,6 @@ repositories {
     exclusiveContent {
         forRepository {
             maven {
-                name = 'CurseMaven'
-                url = 'https://cursemaven.com/'
-            }
-        }
-        filter {
-            includeGroup 'curse.maven'
-        }
-    }
-    exclusiveContent {
-        forRepository {
-            maven {
                 name = 'Modrinth'
                 url = 'https://api.modrinth.com/maven'
             }
@@ -31,12 +20,7 @@ repositories {
     }
 }
 
-configurations {
-    betterGrassifyInspection
-}
-
 dependencies {
-    betterGrassifyInspection('curse.maven:bettergrassify-reforged-1728721:9071760') { transitive = false }
     // Punchy API is compile-only: Mod Compat still loads without Punchy installed.
     compileOnly('maven.modrinth:8aoMKplv:aVZEe0j8') {
         transitive = false
@@ -94,17 +78,4 @@ jar {
             'Implementation-Title': project.mod_name,
             'Implementation-Version': project.version
     ])
-}
-
-
-tasks.register('copyBetterGrassifyReforged') {
-    doLast {
-        copy {
-            from configurations.betterGrassifyInspection
-            into layout.buildDirectory.dir('diagnostics')
-        }
-        fileTree(layout.buildDirectory.dir('diagnostics')).matching { include '*.jar' }.files.each { archive ->
-            println "BETTERGRASSIFY_DIAGNOSTIC_JAR=" + archive.absolutePath
-        }
-    }
 }
