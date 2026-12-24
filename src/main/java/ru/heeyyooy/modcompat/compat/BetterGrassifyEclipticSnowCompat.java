@@ -101,29 +101,32 @@ public final class BetterGrassifyEclipticSnowCompat {
      * for Ecliptic-only seasonal snow that has no BetterGrassify model data.
      */
     public static TextureAtlasSprite getBetterGrassifySnowSprite(ModelData modelData, Direction face) {
-        if (modelData != null && face != null && resolveModelDataAccess()) {
-            try {
-                @SuppressWarnings({"rawtypes", "unchecked"})
-                ModelProperty<Object> property = (ModelProperty) modelDataPropertyField.get(null);
-                Object betterGrassifyData = modelData.get(property);
-                if (betterGrassifyData != null) {
-                    Object value = modelDataSpritesMethod.invoke(betterGrassifyData);
-                    if (value instanceof TextureAtlasSprite[] sprites) {
-                        int index = face.get2DDataValue();
-                        if (index >= 0 && index < sprites.length && sprites[index] != null) {
-                            return sprites[index];
-                        }
+        TextureAtlasSprite snowSprite = getBetterGrassifySnowSprite();
+        if (snowSprite == null || modelData == null || face == null || !resolveModelDataAccess()) {
+            return snowSprite;
+        }
+
+        try {
+            @SuppressWarnings({"rawtypes", "unchecked"})
+            ModelProperty<Object> property = (ModelProperty) modelDataPropertyField.get(null);
+            Object betterGrassifyData = modelData.get(property);
+            if (betterGrassifyData != null) {
+                Object value = modelDataSpritesMethod.invoke(betterGrassifyData);
+                if (value instanceof TextureAtlasSprite[] sprites) {
+                    int index = face.get2DDataValue();
+                    if (index >= 0 && index < sprites.length && sprites[index] == snowSprite) {
+                        return sprites[index];
                     }
                 }
-            } catch (IllegalAccessException | InvocationTargetException | LinkageError | RuntimeException exception) {
-                if (!modelDataWarningLogged) {
-                    modelDataWarningLogged = true;
-                    LOGGER.warn("[Mod Compat] Could not read BetterGrassify's per-face snow sprites; using its snow sprite fallback.", exception);
-                }
+            }
+        } catch (IllegalAccessException | InvocationTargetException | LinkageError | RuntimeException exception) {
+            if (!modelDataWarningLogged) {
+                modelDataWarningLogged = true;
+                LOGGER.warn("[Mod Compat] Could not read BetterGrassify's per-face snow sprites; using its snow sprite fallback.", exception);
             }
         }
 
-        return getBetterGrassifySnowSprite();
+        return snowSprite;
     }
 
     /**
