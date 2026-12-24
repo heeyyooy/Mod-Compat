@@ -16,7 +16,7 @@ import ru.heeyyooy.modcompat.compat.BetterGrassifyEclipticSnowCompat;
 
 /**
  * Prevents Ecliptic's coplanar snow geometry from depth-occluding
- * BetterGrassify's ghost snow on grass-block sides.
+ * BetterGrassify's ghost snow on seasonally snow-covered grass blocks.
  */
 @Pseudo
 @Mixin(targets = "dev.ultimatchamp.bettergrass.client.BetterSnowRenderer", remap = false)
@@ -44,7 +44,7 @@ public abstract class BetterGrassifySnowRendererEclipticMixin {
             @Local BlockPos.MutableBlockPos pos
     ) {
         if (!region.getBlockState(pos).is(Blocks.GRASS_BLOCK)
-                || !BetterGrassifyEclipticSnowCompat.consumeVirtualSnowTarget(pos)) {
+                || !BetterGrassifyEclipticSnowCompat.isEclipticSeasonalSnow(region, pos)) {
             return;
         }
 
