@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.client.event.AddSectionGeometryEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -20,14 +21,16 @@ import ru.heeyyooy.modcompat.compat.BetterGrassifyEclipticSnowCompat;
 @Pseudo
 @Mixin(targets = "dev.ultimatchamp.bettergrass.client.BetterSnowRenderer", remap = false)
 public abstract class BetterGrassifySnowRendererEclipticMixin {
-    private static final float ECLIPTIC_SNOW_SIDE_SCALE = 1.003F;
+    @Unique
+    private static final float modcompat$ECLIPTIC_SNOW_SIDE_SCALE = 1.003F;
 
     @Inject(
             method = "render(Lnet/neoforged/neoforge/client/event/AddSectionGeometryEvent$SectionRenderingContext;Lnet/minecraft/core/BlockPos;)V",
             at = @At(
                     value = "INVOKE",
                     target = "Lcom/mojang/blaze3d/vertex/PoseStack;translate(FFF)V",
-                    shift = At.Shift.AFTER
+                    shift = At.Shift.AFTER,
+                    remap = true
             ),
             remap = false,
             require = 1
@@ -50,7 +53,7 @@ public abstract class BetterGrassifySnowRendererEclipticMixin {
         // This puts BetterGrassify's side quads just in front of Ecliptic's
         // coplanar grass_block_snow faces without removing Ecliptic's model.
         poseStack.translate(0.5F, 0.0F, 0.5F);
-        poseStack.scale(ECLIPTIC_SNOW_SIDE_SCALE, 1.0F, ECLIPTIC_SNOW_SIDE_SCALE);
+        poseStack.scale(modcompat$ECLIPTIC_SNOW_SIDE_SCALE, 1.0F, modcompat$ECLIPTIC_SNOW_SIDE_SCALE);
         poseStack.translate(-0.5F, 0.0F, -0.5F);
     }
 }
