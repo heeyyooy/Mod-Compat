@@ -16,21 +16,21 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 /**
- * Uses BetterGrassify's own side-texture replacement on Ecliptic's seasonal
- * snowy-grass model. The existing Ecliptic quads are retextured in-place;
- * duplicate full-face quads are not emitted.
+ * Reuses BetterGrassify's per-direction side sprites on Ecliptic's seasonal
+ * snowy-grass model, preserving the original Ecliptic quad geometry.
  */
 public final class EclipticGrassSnowSideModel extends BakedModelWrapper<BakedModel> {
     private static final int VERTEX_STRIDE = 8;
     private static final int OFFSET_U = 4;
     private static final int OFFSET_V = 5;
 
-    private final TextureAtlasSprite snowSprite;
-    private final ConcurrentMap<BakedQuad, BakedQuad> retexturedQuads = new ConcurrentHashMap<>();
+    private final TextureAtlasSprite fallbackSnowSprite;
+    private final ConcurrentMap<BakedQuad, ConcurrentMap<TextureAtlasSprite, BakedQuad>> retextured =
+            new ConcurrentHashMap<>();
 
-    public EclipticGrassSnowSideModel(BakedModel originalModel, TextureAtlasSprite snowSprite) {
+    public EclipticGrassSnowSideModel(BakedModel originalModel, TextureAtlasSprite fallbackSnowSprite) {
         super(originalModel);
-        this.snowSprite = snowSprite;
+        this.fallbackSnowSprite = fallbackSnowSprite;
     }
 
     @Override
@@ -42,8 +42,7 @@ public final class EclipticGrassSnowSideModel extends BakedModelWrapper<BakedMod
             RenderType renderType
     ) {
         List<BakedQuad> original = super.getQuads(state, side, random, modelData, renderType);
-        if (original.isEmpty() || snowSprite == null
-                || (side != null && side.getAxis() == Direction.Axis.Y)) {
+        if (original.isEmpty() || (side != null && side.getAxis() == Direction.Axis.Y)) {
             return original;
         }
 
@@ -51,12 +50,26 @@ public final class EclipticGrassSnowSideModel extends BakedModelWrapper<BakedMod
         for (int i = 0; i < original.size(); i++) {
             BakedQuad quad = original.get(i);
             Direction face = quad.getDirection();
-            if (face == null || face.getAxis() == Direction.Axis.Y
-                    || snowSprite == quad.getSprite()) {
+            if (face == null || face.getAxis() == Direction.Axis.Y) {
                 continue;
             }
 
-            BakedQuad replacement = retexturedQuads.computeIfAbsent(quad, this::retextureSide);
+            TextureAtlasSprite faceSprite =
+                    BetterGrassifyEclipticSnowCompat.getBetterGrassifySnowSprite(modelData, face);
+            if (faceSprite == null) {
+                faceSprite = fallbackSnowSprite;
+            }
+            if (faceSprite == null || faceSprite == quad.getSprite()) {
+                continue;
+            }
+
+            ConcurrentMap<TextureAtlasSprite, BakedQuad> bySprite =
+                    retextured.computeIfAbsent(quad, ignored -> new ConcurrentHashMap<>());
+            TextureAtlasSprite selectedSprite = faceSprite;
+            BakedQuad replacement = bySprite.computeIfAbsent(
+                    selectedSprite,
+                    sprite -> retextureSide(quad, sprite)
+            );
             if (replacement == quad) {
                 continue;
             }
@@ -72,11 +85,11 @@ public final class EclipticGrassSnowSideModel extends BakedModelWrapper<BakedMod
 
     /**
      * Matches BetterGrassify 1.8.8's native UV remapping: preserve the quad's
-     * geometry and map its normalized UV coordinates into the snow sprite.
+     * geometry and map normalized UV coordinates into the selected side sprite.
      */
-    private BakedQuad retextureSide(BakedQuad original) {
+    private BakedQuad retextureSide(BakedQuad original, TextureAtlasSprite targetSprite) {
         TextureAtlasSprite sourceSprite = original.getSprite();
-        if (sourceSprite == null) {
+        if (sourceSprite == null || targetSprite == null) {
             return original;
         }
 
@@ -95,10 +108,10 @@ public final class EclipticGrassSnowSideModel extends BakedModelWrapper<BakedMod
             float normalizedV = (Float.intBitsToFloat(vertices[base + OFFSET_V]) - sourceSprite.getV0())
                     / sourceVSize;
 
-            float mappedU = snowSprite.getU0()
-                    + normalizedU * (snowSprite.getU1() - snowSprite.getU0());
-            float mappedV = snowSprite.getV0()
-                    + normalizedV * (snowSprite.getV1() - snowSprite.getV0());
+            float mappedU = targetSprite.getU0()
+                    + normalizedU * (targetSprite.getU1() - targetSprite.getU0());
+            float mappedV = targetSprite.getV0()
+                    + normalizedV * (targetSprite.getV1() - targetSprite.getV0());
 
             vertices[base + OFFSET_U] = Float.floatToRawIntBits(mappedU);
             vertices[base + OFFSET_V] = Float.floatToRawIntBits(mappedV);
@@ -108,7 +121,7 @@ public final class EclipticGrassSnowSideModel extends BakedModelWrapper<BakedMod
                 vertices,
                 original.getTintIndex(),
                 original.getDirection(),
-                snowSprite,
+                targetSprite,
                 original.isShade(),
                 original.hasAmbientOcclusion()
         );
