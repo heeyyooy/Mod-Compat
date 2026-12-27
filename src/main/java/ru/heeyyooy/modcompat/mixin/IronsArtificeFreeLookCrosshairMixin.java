@@ -24,7 +24,7 @@ public abstract class IronsArtificeFreeLookCrosshairMixin {
             GuiGraphics graphics,
             DeltaTracker deltaTracker,
             CallbackInfoReturnable<Boolean> cir) {
-        if (SwivelAimBridge.isOnFootFirstPersonFreeLookPresentationActive(
+        if (SwivelAimBridge.shouldHideIronsArtificeDynamicCrosshair(
                 net.minecraft.client.Minecraft.getInstance().player)) {
             // false means Irons' Artifice did not draw/consume the vanilla crosshair.
             cir.setReturnValue(false);
