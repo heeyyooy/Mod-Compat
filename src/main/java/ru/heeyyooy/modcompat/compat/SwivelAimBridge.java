@@ -1264,6 +1264,28 @@ public final class SwivelAimBridge {
         return aim == null ? originalYaw : aim[1];
     }
 
+    /**
+     * Better Combat spawns its weapon trails a tick after the attack and normally reads the
+     * rider's entity rotation. While mounted Free Look is active that rotation deliberately
+     * stays aligned with the horse, so use the rendered Orbit camera only for the local rider's
+     * trail particles. Other players and non-mounted attacks keep their original rotation.
+     */
+    public static float betterCombatMountedTrailYaw(Entity player, float originalYaw) {
+        if (player == null || player != Minecraft.getInstance().player || !isMountedOnHorse(player)) {
+            return originalYaw;
+        }
+        float[] aim = mountedOrbitAttackAngles();
+        return aim == null ? originalYaw : aim[1];
+    }
+
+    public static float betterCombatMountedTrailPitch(Entity player, float originalPitch) {
+        if (player == null || player != Minecraft.getInstance().player || !isMountedOnHorse(player)) {
+            return originalPitch;
+        }
+        float[] aim = mountedOrbitAttackAngles();
+        return aim == null ? originalPitch : aim[0];
+    }
+
     private static float[] mountedOrbitAttackAngles() {
         Minecraft minecraft = Minecraft.getInstance();
         Entity player = minecraft.player;
