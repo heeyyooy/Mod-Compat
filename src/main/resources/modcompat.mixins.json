@@ -41,7 +41,6 @@
     "IronsArtificeMountedAimMixin",
     "SwivelMountedHorseRiderRotationMixin",
     "SwivelFirstPersonHandsHideMixin",
-    "PunchyFreeLookHandsHideMixin",
     "SwivelFreeLookReturnMouseMixin",
     "IronsArtificeFreeLookCrosshairMixin"
   ],
