@@ -42,7 +42,8 @@
     "SwivelMountedHorseRiderRotationMixin",
     "SwivelFirstPersonHandsHideMixin",
     "SwivelFreeLookReturnMouseMixin",
-    "IronsArtificeFreeLookCrosshairMixin"
+    "IronsArtificeFreeLookScopeMixin",
+    "IronsArtificeFreeLookAmmoHudMixin"
   ],
   "injectors": {
     "defaultRequire": 1
