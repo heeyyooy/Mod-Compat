@@ -99,18 +99,7 @@ public final class SwivelAimBridge {
      * free-look aiming mode; keep Punchy hands and weapon UI visible in that situation.
      */
     public static boolean isOnFootFirstPersonFreeLookPresentationActive(Entity entity) {
-        if (!isOnFootFirstPersonFreeLookActive(entity)
-                || !(entity instanceof LivingEntity living)
-                || !living.isUsingItem()) {
-            return isOnFootFirstPersonFreeLookActive(entity);
-        }
-
-        // Drawing a bow/crossbow/trident blocks practical Free Look input in the active-use
-        // state. Do not start the hide transition until the player has released that action.
-        UseAnim useAnimation = living.getUseItem().getUseAnimation();
-        return useAnimation != UseAnim.BOW
-                && useAnimation != UseAnim.CROSSBOW
-                && useAnimation != UseAnim.SPEAR;
+        return isOnFootFirstPersonFreeLookActive(entity) && !isAimedWeaponInUse(entity);
     }
 
     /** True only while the Free Look key is held, not during the return animation. */
