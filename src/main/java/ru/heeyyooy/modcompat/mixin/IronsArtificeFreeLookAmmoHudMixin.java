@@ -25,7 +25,7 @@ public abstract class IronsArtificeFreeLookAmmoHudMixin {
             GuiGraphics graphics,
             DeltaTracker deltaTracker,
             CallbackInfo ci) {
-        if (SwivelAimBridge.isOnFootFirstPersonFreeLookActive(Minecraft.getInstance().player)) {
+        if (SwivelAimBridge.isOnFootFirstPersonFreeLookPresentationActive(Minecraft.getInstance().player)) {
             ci.cancel();
         }
     }
