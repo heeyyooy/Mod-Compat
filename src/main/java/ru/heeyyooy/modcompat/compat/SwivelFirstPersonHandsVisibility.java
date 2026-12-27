@@ -47,6 +47,7 @@ public final class SwivelFirstPersonHandsVisibility {
         if (player.isPassenger()) {
             itemHiddenProgress = 0.0F;
             punchyHiddenProgress = 0.0F;
+            lastUpdateNanos = now;
             poseStack.pushPose();
             return false;
         }
