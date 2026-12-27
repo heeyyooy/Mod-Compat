@@ -12,10 +12,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.heeyyooy.modcompat.compat.SwivelFirstPersonHandsVisibility;
 
 /**
- * Animates the entire first-person hand pass backwards out of view during Swivel Free Look.
- * The pass includes Punchy's custom arm renderer and Irons' Artifice's Geo weapon/arms.
+ * Animates the first-person hand/item pass backwards out of view during on-foot Swivel Free Look.
+ * Punchy draws its custom arms in a RETURN injection, so this mixin has lower priority and
+ * restores the PoseStack at TAIL, after Punchy's separate arm pass has rendered.
  */
-@Mixin(value = ItemInHandRenderer.class, priority = 3000)
+@Mixin(value = ItemInHandRenderer.class, priority = 500)
 public abstract class SwivelFirstPersonHandsHideMixin {
     @Unique
     private static final ThreadLocal<Boolean> modcompat$posePushed = new ThreadLocal<>();
@@ -44,7 +45,7 @@ public abstract class SwivelFirstPersonHandsHideMixin {
 
     @Inject(
             method = "renderHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Lnet/minecraft/client/player/LocalPlayer;I)V",
-            at = @At("RETURN"),
+            at = @At("TAIL"),
             require = 1
     )
     private void modcompat$restoreHandPose(
