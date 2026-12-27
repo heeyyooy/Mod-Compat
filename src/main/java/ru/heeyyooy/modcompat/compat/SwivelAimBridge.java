@@ -93,6 +93,16 @@ public final class SwivelAimBridge {
         return isFirstPersonFreeLookActive(entity) && !entity.isPassenger();
     }
 
+    /**
+     * Presentation changes are suppressed while a use-item action is active. Swivel may keep
+     * its Free Look state during a bow draw, but that does not grant the player an actual
+     * free-look aiming mode; keep Punchy hands and weapon UI visible in that situation.
+     */
+    public static boolean isOnFootFirstPersonFreeLookPresentationActive(Entity entity) {
+        return isOnFootFirstPersonFreeLookActive(entity)
+                && (!(entity instanceof LivingEntity living) || !living.isUsingItem());
+    }
+
     /** True only while the Free Look key is held, not during the return animation. */
     private static boolean isFirstPersonFreeLookLooking(Entity entity) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -768,35 +778,16 @@ public final class SwivelAimBridge {
                 if (aim != null) {
                     extendMountedCombatState(player, MOUNTED_ACTION_RELEASE_GRACE_TICKS, aim);
 
-                    if (isMountedFirstPersonFreeLookLooking(player)) {
-                        // While Alt is held, the rider turns with the first-person camera.
-                        // The mounted state preserves the horse's independent steering yaw.
-                        applyRotation(player, aim.yaw(), aim.pitch());
-                        mountedFirstPersonFreeLookWasLooking = true;
-                    } else {
-                        // Swivel is smoothly returning the camera to the player's base view.
-                        // Restore the rider's base rotation once, then let the visible head/body
-                        // follow the returning camera until Free Look becomes inactive.
-                        if (mountedFirstPersonFreeLookWasLooking) {
-                            MountedCombatState state = mountedCombatState;
-                            if (state != null && state.vehicle() == player.getVehicle()) {
-                                player.setYRot(state.vehicleYaw());
-                                player.setXRot(state.vehiclePitch());
-                                player.yRotO = state.vehicleYaw();
-                                player.xRotO = state.vehiclePitch();
-                            }
-                            mountedFirstPersonFreeLookWasLooking = false;
-                        }
-
-                        if (player instanceof LivingEntity living) {
-                            living.setYHeadRot(aim.yaw());
-                            living.setYBodyRot(aim.yaw());
-                        }
+                    // Keep the local rider's body aligned with the horse, not the free-look
+                    // camera. Rotating a passenger body through the horse's rear-facing clamp
+                    // can snap the first-person hand rig at the side/rear angle boundary.
+                    Entity vehicle = player.getVehicle();
+                    if (vehicle != null) {
+                        applyRotation(player, vehicle.getYRot(), vehicle.getXRot());
                     }
 
-                    // Keep the remote player model aligned with the first-person view,
-                    // while the custom mounted-state payload prevents the horse from turning.
-                    sendRotationPacket(minecraft, player, aim.yaw(), aim.pitch());
+                    mountedFirstPersonFreeLookWasLooking =
+                            isMountedFirstPersonFreeLookLooking(player);
                     mountedFirstPersonFreeLookWasActive = true;
                 }
                 return;
@@ -879,12 +870,14 @@ public final class SwivelAimBridge {
 
         if (isMountedOnHorse(player)) {
             if (isMountedFirstPersonFreeLookActive(player)) {
-                AimRotation aim = readMountedOrbitAim(player);
-                if (aim != null) {
+                // Movement packets must keep the actual horse heading. Camera aim is applied
+                // only to the discrete attack/use packet by beginMountedActionPacketRotation().
+                Entity vehicle = player.getVehicle();
+                if (vehicle != null) {
                     SwivelServerboundMovementPacketAccessor accessor =
                             (SwivelServerboundMovementPacketAccessor) (Object) packet;
-                    accessor.modcompat$setYRot(aim.yaw());
-                    accessor.modcompat$setXRot(aim.pitch());
+                    accessor.modcompat$setYRot(vehicle.getYRot());
+                    accessor.modcompat$setXRot(vehicle.getXRot());
                 }
                 return;
             }
