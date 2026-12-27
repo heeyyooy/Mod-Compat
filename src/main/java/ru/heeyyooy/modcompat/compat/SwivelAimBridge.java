@@ -39,7 +39,6 @@ public final class SwivelAimBridge {
     private static Method freeLookMethod;
     private static Method freeLookActiveMethod;
     private static Method freeLookLookingMethod;
-    private static Method crosshairMethod;
 
     private static boolean mountedFirstPersonFreeLookWasActive;
     private static boolean mountedFirstPersonFreeLookWasLooking;
@@ -86,6 +85,14 @@ public final class SwivelAimBridge {
                 && queryFreeLookState(false);
     }
 
+    /**
+     * Free Look presentation changes intended for walking only. Mounted players keep their
+     * hands, scope controls and HUD so they can aim and shoot around the mount.
+     */
+    public static boolean isOnFootFirstPersonFreeLookActive(Entity entity) {
+        return isFirstPersonFreeLookActive(entity) && !entity.isPassenger();
+    }
+
     /** True only while the Free Look key is held, not during the return animation. */
     private static boolean isFirstPersonFreeLookLooking(Entity entity) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -106,30 +113,6 @@ public final class SwivelAimBridge {
     public static boolean isFirstPersonFreeLookReturning(Entity entity) {
         return isFirstPersonFreeLookActive(entity)
                 && !isFirstPersonFreeLookLooking(entity);
-    }
-
-    /**
-     * Queries Swivel's own crosshair policy instead of duplicating its config setting.
-     * SwivelRuntime.crosshair(true) returns false only when its "hide crosshair in Free Look"
-     * option is enabled and Free Look is active.
-     */
-    public static boolean shouldHideFreeLookCrosshair() {
-        Entity player = Minecraft.getInstance().player;
-        if (!isFirstPersonFreeLookActive(player)) {
-            return false;
-        }
-
-        resolveApi();
-        Method method = crosshairMethod;
-        if (method == null) {
-            return false;
-        }
-
-        try {
-            return Boolean.FALSE.equals(method.invoke(null, true));
-        } catch (ReflectiveOperationException | LinkageError ignored) {
-            return false;
-        }
     }
 
     public static boolean isMountedFirstPersonFreeLookActive(Entity entity) {
@@ -1678,14 +1661,6 @@ public final class SwivelAimBridge {
                 activeMethod = runtime.getMethod("active");
                 beginAimMethod = runtime.getMethod("beginAim", float.class);
                 endAimMethod = runtime.getMethod("endAim");
-
-                // Swivel's crosshair method contains the exact user-configured Free Look
-                // visibility policy. It is also used for Irons' Artifice's custom reticle.
-                try {
-                    crosshairMethod = runtime.getMethod("crosshair", boolean.class);
-                } catch (ReflectiveOperationException ignored) {
-                    crosshairMethod = null;
-                }
 
                 // Swivel 1.3.0 exposes FreeLook separately from Orbit active().
                 // Keep it optional so the existing Orbit integration still works with
