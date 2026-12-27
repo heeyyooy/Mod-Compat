@@ -38,7 +38,7 @@ public final class SwivelFirstPersonHandsVisibility {
             hiddenProgress = 0.0F;
         }
 
-        long elapsed = Math.max(0L, Math.min(50_000_000L, now - lastUpdateNanos));
+        long elapsed = Math.max(0L, Math.min(TRANSITION_NANOS, now - lastUpdateNanos));
         lastUpdateNanos = now;
 
         boolean hiding = SwivelAimBridge.isFirstPersonFreeLookActive(player);
