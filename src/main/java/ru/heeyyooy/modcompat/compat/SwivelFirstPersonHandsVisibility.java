@@ -41,7 +41,16 @@ public final class SwivelFirstPersonHandsVisibility {
         long elapsed = Math.max(0L, Math.min(TRANSITION_NANOS, now - lastUpdateNanos));
         lastUpdateNanos = now;
 
-        boolean hiding = SwivelAimBridge.isFirstPersonFreeLookActive(player);
+        // Never move first-person arms while mounted. Reset immediately so mounting during
+        // a transition cannot leave the hands hidden or offset on horseback.
+        if (player.isPassenger()) {
+            hiddenProgress = 0.0F;
+            lastUpdateNanos = now;
+            poseStack.pushPose();
+            return false;
+        }
+
+        boolean hiding = SwivelAimBridge.isOnFootFirstPersonFreeLookActive(player);
         float step = Math.min(1.0F, (float) elapsed / TRANSITION_NANOS);
         hiddenProgress = hiding
                 ? Math.min(1.0F, hiddenProgress + step)
