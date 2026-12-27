@@ -24,7 +24,7 @@ public abstract class SwivelFirstPersonHandsHideMixin {
             method = "renderHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Lnet/minecraft/client/player/LocalPlayer;I)V",
             at = @At("HEAD"),
             cancellable = true,
-            require = 0
+            require = 1
     )
     private void modcompat$moveHandsBehindCamera(
             float partialTick,
@@ -45,7 +45,7 @@ public abstract class SwivelFirstPersonHandsHideMixin {
     @Inject(
             method = "renderHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Lnet/minecraft/client/player/LocalPlayer;I)V",
             at = @At("RETURN"),
-            require = 0
+            require = 1
     )
     private void modcompat$restoreHandPose(
             float partialTick,
