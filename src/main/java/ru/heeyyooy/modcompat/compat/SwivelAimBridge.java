@@ -102,6 +102,23 @@ public final class SwivelAimBridge {
         return isOnFootFirstPersonFreeLookActive(entity) && !isAimedWeaponInUse(entity);
     }
 
+    /**
+     * Irons' Artifice's dynamic reticle must remain visible while mounted and while any
+     * use-item action is active (for example, a bow draw can prevent Free Look from engaging).
+     * It is hidden only in a genuine on-foot Free Look state.
+     */
+    public static boolean shouldHideIronsArtificeDynamicCrosshair(Entity entity) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (entity == null || entity != minecraft.player
+                || entity.isPassenger() || entity.getVehicle() != null
+                || !(entity instanceof LivingEntity living)
+                || living.isUsingItem()) {
+            return false;
+        }
+
+        return isFirstPersonFreeLookActive(entity);
+    }
+
     /** True only while the Free Look key is held, not during the return animation. */
     private static boolean isFirstPersonFreeLookLooking(Entity entity) {
         Minecraft minecraft = Minecraft.getInstance();
