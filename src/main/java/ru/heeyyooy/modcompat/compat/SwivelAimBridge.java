@@ -150,6 +150,31 @@ public final class SwivelAimBridge {
     }
 
     /**
+     * Restores the vanilla Minecraft crosshair when Swivel would hide it during Free Look,
+     * but only when the player is mounted on a horse or is actively drawing a ranged weapon.
+     * The incoming vanilla value is respected so unrelated GUI/game-mode visibility rules
+     * are not overridden.
+     */
+    public static boolean shouldRestoreVanillaFreeLookCrosshair(boolean vanilla) {
+        if (!vanilla) {
+            return false;
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+        Entity player = minecraft.player;
+        if (player == null || minecraft.screen != null
+                || !minecraft.options.getCameraType().isFirstPerson()) {
+            return false;
+        }
+
+        if (isMountedFirstPersonFreeLookActive(player)) {
+            return true;
+        }
+
+        return isAimedWeaponInUse(player);
+    }
+
+    /**
      * Direction supplied to Irons' Artifice's local shot calculation and server packet.
      * Its InputHandler uses LocalPlayer.getLookAngle() for both paths; during mounted first-
      * person Free Look that is not necessarily the rendered camera direction.
