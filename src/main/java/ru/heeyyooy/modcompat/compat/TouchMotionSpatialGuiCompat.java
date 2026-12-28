@@ -88,7 +88,7 @@ public final class TouchMotionSpatialGuiCompat {
                 || activeContainerLevel != player.level() || !activeContainerPos.equals(pos)) {
             return false;
         }
-        return isActiveWorldContainer(player, minecraft.screen);
+        return isActiveWorldContainer(minecraft.player, minecraft.screen);
     }
 
     private static boolean isActiveWorldContainer(LocalPlayer player, Screen screen) {
