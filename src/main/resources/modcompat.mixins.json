@@ -54,7 +54,8 @@
     "IronsArtificeFreeLookCrosshairMixin",
     "TouchMotionSpatialGuiScreenMixin",
     "TouchMotionSpatialGuiSightMixin",
-    "TouchMotionContainerUseMixin"
+    "TouchMotionContainerUseMixin",
+    "TouchMotionContainerScreenSupportMixin"
   ],
   "injectors": {
     "defaultRequire": 1
