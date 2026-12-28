@@ -12,12 +12,10 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
 /**
- * Replaces Sleep Tight's bed icon with a compact bed-status indicator while Ji AFK Cinematic's
- * sleep letterbox is visible. The original Sleep Tight tooltip is retained and moved to this
- * indicator's hit area by SleepTightBedStatusOverlayMixin.
+ * Replaces Sleep Tight's bed icon with a compact bed-progress indicator on Ji AFK Cinematic's
+ * lower letterbox bar. The original Sleep Tight tooltip is retained and moved to this indicator.
  *
- * Both mods remain optional: their APIs are accessed reflectively and no new compile/runtime
- * dependency is introduced.
+ * Both mods remain optional: their APIs are accessed reflectively and no new dependency is added.
  */
 public final class SleepTightBedStatusOverlay {
     private static final String JI_LETTERBOX_CLASS =
@@ -42,7 +40,8 @@ public final class SleepTightBedStatusOverlay {
     }
 
     /**
-     * Draws the replacement label and progress bar when the cinematic sleep letterbox is visible.
+     * Draws the localized progress label and familiarity bar when the cinematic sleep letterbox
+     * is visible. The panel is centered at the bottom, immediately above the chat input.
      *
      * @return true when the original bed icon should be suppressed
      */
@@ -60,40 +59,39 @@ public final class SleepTightBedStatusOverlay {
 
         Minecraft minecraft = Minecraft.getInstance();
         Font font = minecraft.font;
-        Component label = Component.translatable("gui.sleep_tight.bed_level", status.level())
-                .append(Component.literal(" · "))
-                .append(Component.translatable("gui.sleep_tight.familiarity", status.familiarityPercent() + "%"));
+        Component label = Component.translatable(
+                "gui.modcompat.bed_progress", status.familiarityPercent() + "%");
 
-        int textWidth = font.width(label);
-        int panelWidth = textWidth + 14;
-        int panelHeight = 23;
         int screenWidth = graphics.guiWidth();
         int screenHeight = graphics.guiHeight();
+        int textWidth = font.width(label);
+        int textLeft = (screenWidth - textWidth) / 2;
 
-        // Ji AFK Cinematic's letterbox bars are exactly 16% of the screen height.
-        // Position the status panel just below the top bar, in the visible gameplay area.
+        // Ji AFK Cinematic uses a 16%-height lower letterbox bar. Keep the panel centered
+        // horizontally and align its bottom edge just above the in-bed chat input.
         int letterboxHeight = Math.round(screenHeight * 0.16F);
-        int left = Math.max(6, screenWidth - panelWidth - 8);
-        int top = letterboxHeight + 7;
-        int right = Math.min(screenWidth - 6, left + panelWidth);
-        int bottom = top + panelHeight;
+        int labelY = Math.max(screenHeight - 53, screenHeight - letterboxHeight + 4);
+        labelY = Math.min(labelY, screenHeight - 51);
 
-        graphics.fill(left, top, right, bottom, 0xA80B1018);
-        graphics.drawString(font, label, left + 7, top + 4, 0xFFF0F2F5, true);
+        int barWidth = Math.min(110, Math.max(48, screenWidth - 24));
+        int barLeft = (screenWidth - barWidth) / 2;
+        int barTop = labelY + 12;
+        int barBottom = barTop + 2;
+        int barRight = barLeft + barWidth;
 
-        int progressLeft = left + 7;
-        int progressRight = Math.max(progressLeft + 1, right - 7);
-        int progressTop = top + 17;
-        int progressBottom = progressTop + 2;
-        graphics.fill(progressLeft, progressTop, progressRight, progressBottom, 0xA8414A55);
+        graphics.drawString(font, label, textLeft, labelY, 0xFFF0F2F5, true);
+        graphics.fill(barLeft, barTop, barRight, barBottom, 0xAA4A515B);
 
-        int progressWidth = Math.round((progressRight - progressLeft) * status.familiarity());
+        int progressWidth = Math.round(barWidth * status.familiarity());
         if (progressWidth > 0) {
-            graphics.fill(progressLeft, progressTop, progressLeft + progressWidth,
-                    progressBottom, 0xFFE2B85D);
+            graphics.fill(barLeft, barTop, barLeft + progressWidth, barBottom, 0xFFE2B85D);
         }
 
-        replacementBounds = new Bounds(left, top, right, bottom);
+        replacementBounds = new Bounds(
+                Math.min(textLeft, barLeft) - 4,
+                labelY - 2,
+                Math.max(textLeft + textWidth, barRight) + 4,
+                barBottom + 3);
         return true;
     }
 
