@@ -57,11 +57,17 @@ public abstract class SwivelConnectionMovementMixin {
             return;
         }
 
-        if (packet instanceof ServerboundCustomPayloadPacket payloadPacket
-                && "interactic.network.DropWithPowerPayload"
-                .equals(payloadPacket.payload().getClass().getName())) {
-            SwivelAimBridge.alignPlayerToOrbitAim(Minecraft.getInstance().player);
-            SwivelAimBridge.beginMountedActionPacketRotation();
+        if (packet instanceof ServerboundCustomPayloadPacket payloadPacket) {
+            String payloadClass = payloadPacket.payload().getClass().getName();
+            if ("net.bettercombat.network.Packets$C2S_AttackRequest".equals(payloadClass)) {
+                // Better Combat sends its own attack request rather than ServerboundInteractPacket.
+                // Send the camera rotation immediately before it so server-side hit effects and
+                // knockback use the same direction as the client's target selection.
+                SwivelAimBridge.beginMountedActionPacketRotation();
+            } else if ("interactic.network.DropWithPowerPayload".equals(payloadClass)) {
+                SwivelAimBridge.alignPlayerToOrbitAim(Minecraft.getInstance().player);
+                SwivelAimBridge.beginMountedActionPacketRotation();
+            }
             return;
         }
 
@@ -102,10 +108,12 @@ public abstract class SwivelConnectionMovementMixin {
             return;
         }
 
-        if (packet instanceof ServerboundCustomPayloadPacket payloadPacket
-                && "interactic.network.DropWithPowerPayload"
-                .equals(payloadPacket.payload().getClass().getName())) {
-            SwivelAimBridge.endMountedActionPacketRotation();
+        if (packet instanceof ServerboundCustomPayloadPacket payloadPacket) {
+            String payloadClass = payloadPacket.payload().getClass().getName();
+            if ("net.bettercombat.network.Packets$C2S_AttackRequest".equals(payloadClass)
+                    || "interactic.network.DropWithPowerPayload".equals(payloadClass)) {
+                SwivelAimBridge.endMountedActionPacketRotation();
+            }
         }
     }
 }
