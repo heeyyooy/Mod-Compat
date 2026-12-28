@@ -115,7 +115,6 @@ public final class TouchMotionSpatialGuiCompat {
                         "strm.touchnmotion.net.ClientHands", false, loader);
                 clientHandsMenuChanged = clientHandsClass.getMethod("menuChanged");
             } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
-                lookupFailed = true;
                 logFailure(exception);
             } finally {
                 lookupComplete = true;
