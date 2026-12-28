@@ -548,9 +548,22 @@ public final class SwivelAimBridge {
     ) {
     }
 
+    private record BetterCombatAttackExecution(
+            Entity player,
+            float originalYaw,
+            float originalPitch,
+            float originalYawO,
+            float originalPitchO,
+            float originalHeadYaw,
+            float originalBodyYaw
+    ) {
+    }
+
     private static final ThreadLocal<MountedAttackExecution> MOUNTED_ATTACK_EXECUTION =
             new ThreadLocal<>();
     private static final ThreadLocal<MountedActionPacketRotation> MOUNTED_ACTION_PACKET_ROTATION =
+            new ThreadLocal<>();
+    private static final ThreadLocal<BetterCombatAttackExecution> BETTER_COMBAT_ATTACK_EXECUTION =
             new ThreadLocal<>();
     private static final ThreadLocal<Boolean> SENDING_MOUNTED_ACTION_ROTATION =
             new ThreadLocal<>();
@@ -762,6 +775,69 @@ public final class SwivelAimBridge {
         rider.setXRot(execution.originalPitch());
         rider.yRotO = execution.originalYawO();
         rider.xRotO = execution.originalPitchO();
+    }
+
+    /**
+     * Temporarily exposes Swivel's actual camera aim to Better Combat's complete client attack
+     * calculation. Better Combat calls TargetFinder and LocalPlayer.attack inside performAttack;
+     * both must see the camera direction when Free Look points behind the horse.
+     */
+    public static void beginBetterCombatMountedAttack(Entity rider) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (rider == null || rider != minecraft.player || !isMountedOnHorse(rider)
+                || !ModList.get().isLoaded("swivel")
+                || BETTER_COMBAT_ATTACK_EXECUTION.get() != null) {
+            return;
+        }
+
+        AimRotation aim = readMountedOrbitAim(rider);
+        if (aim == null) {
+            return;
+        }
+
+        extendMountedCombatState(rider, MOUNTED_MELEE_RELEASE_GRACE_TICKS, aim);
+        LivingEntity living = rider instanceof LivingEntity entity ? entity : null;
+        BETTER_COMBAT_ATTACK_EXECUTION.set(new BetterCombatAttackExecution(
+                rider,
+                rider.getYRot(),
+                rider.getXRot(),
+                rider.yRotO,
+                rider.xRotO,
+                living != null ? living.getYHeadRot() : rider.getYRot(),
+                living != null ? living.getYBodyRot() : rider.getYRot()
+        ));
+
+        rider.setYRot(aim.yaw());
+        rider.setXRot(aim.pitch());
+        rider.yRotO = aim.yaw();
+        rider.xRotO = aim.pitch();
+        if (living != null) {
+            living.setYHeadRot(aim.yaw());
+            living.setYBodyRot(aim.yaw());
+        }
+    }
+
+    /** Restores the horse-aligned rider rotation after Better Combat has queued its attack. */
+    public static void endBetterCombatMountedAttack(Entity rider) {
+        BetterCombatAttackExecution execution = BETTER_COMBAT_ATTACK_EXECUTION.get();
+        if (execution == null || execution.player() != rider) {
+            return;
+        }
+        BETTER_COMBAT_ATTACK_EXECUTION.remove();
+
+        if (rider == null || rider != Minecraft.getInstance().player
+                || !isMountedOnHorse(rider)) {
+            return;
+        }
+
+        rider.setYRot(execution.originalYaw());
+        rider.setXRot(execution.originalPitch());
+        rider.yRotO = execution.originalYawO();
+        rider.xRotO = execution.originalPitchO();
+        if (rider instanceof LivingEntity living) {
+            living.setYHeadRot(execution.originalHeadYaw());
+            living.setYBodyRot(execution.originalBodyYaw());
+        }
     }
 
     /** Aligns the rider for a melee/skill action without sending combat yaw to the mount. */
