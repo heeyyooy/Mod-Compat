@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
@@ -32,6 +33,21 @@ import java.util.Optional;
 @Pseudo
 @Mixin(targets = "interactic.util.Helpers", remap = false)
 public abstract class InteracticSwivelRaycastMixin {
+    /**
+     * Interactic's tooltip ray is fixed at 5 blocks, while its manual-pickup ray uses
+     * ENTITY_INTERACTION_RANGE (normally 4.5 blocks in survival). Keep both client
+     * checks aligned at the tooltip distance. The server independently validates up to 6 blocks.
+     */
+    @ModifyVariable(
+            method = "raycastItem",
+            at = @At("HEAD"),
+            argsOnly = true,
+            ordinal = 0,
+            remap = false)
+    private static double modcompat$matchTooltipPickupReach(double reach) {
+        return Math.max(reach, 5.0D);
+    }
+
     /**
      * Replace only the local Orbit Camera targeting pass. The original method remains intact
      * for non-Orbit modes and on the server, where Interactic performs authoritative validation.
@@ -50,7 +66,8 @@ public abstract class InteracticSwivelRaycastMixin {
             return;
         }
 
-        ItemEntity targetedItem = modcompat$findItemOnCameraRay(cameraEntity, reach);
+        ItemEntity targetedItem = modcompat$findItemOnCameraRay(
+                cameraEntity, modcompat$matchTooltipPickupReach(reach));
         // End the temporary aim before returning. During an actual right-click pickup this
         // synchronizes the player's eye-to-item rotation before Interactic sends PickupPayload.
         SwivelAimBridge.end(cameraEntity, targetedItem);
