@@ -32,7 +32,7 @@ public abstract class ColdSweatDragonFlightHudMixin {
     private static Field modcompat$advancedWorldTemperature;
 
     @Unique
-    private static Object modcompat$worldGaugeEnabledHolder;
+    private static Object modcompat$bodyReadoutEnabledHolder;
 
     @Unique
     private static Object modcompat$moveBodyIconHolder;
@@ -91,10 +91,10 @@ public abstract class ColdSweatDragonFlightHudMixin {
     }
 
     /**
-     * With the advanced world gauge enabled, keep the requested four-pixel lift.
-     * If its display is disabled, restore Cold Sweat's seven-pixel lower position used when
-     * no thermometer is present. If advanced mode or its own positioning option is off,
-     * Cold Sweat already supplies the lower position, so leave the Y coordinate untouched.
+     * Cold Sweat moves the icon upward by seven pixels whenever the advanced thermometer is
+     * active and "Dynamic Temp. Icon" is enabled. Keep the requested four-pixel lift while
+     * the body-temperature readout is visible; when "Temp. Readout" is disabled, undo that
+     * seven-pixel shift so the icon returns to its lower, no-readout position.
      */
     @Unique
     private static int modcompat$bodyIconVerticalAdjustment() {
@@ -109,9 +109,9 @@ public abstract class ColdSweatDragonFlightHudMixin {
                 return 0;
             }
 
-            boolean worldGaugeEnabled = Boolean.TRUE.equals(
-                    modcompat$dynamicHolderGet.invoke(modcompat$worldGaugeEnabledHolder));
-            return worldGaugeEnabled ? -4 : 7;
+            boolean bodyReadoutEnabled = Boolean.TRUE.equals(
+                    modcompat$dynamicHolderGet.invoke(modcompat$bodyReadoutEnabledHolder));
+            return bodyReadoutEnabled ? -4 : 7;
         } catch (ReflectiveOperationException | RuntimeException exception) {
             return 0;
         }
@@ -121,7 +121,7 @@ public abstract class ColdSweatDragonFlightHudMixin {
     private static synchronized boolean modcompat$resolveColdSweatPositionSettings() {
         if (modcompat$coldSweatPositionSettingsResolved) {
             return modcompat$advancedWorldTemperature != null
-                    && modcompat$worldGaugeEnabledHolder != null
+                    && modcompat$bodyReadoutEnabledHolder != null
                     && modcompat$moveBodyIconHolder != null
                     && modcompat$dynamicHolderGet != null;
         }
@@ -137,13 +137,13 @@ public abstract class ColdSweatDragonFlightHudMixin {
             modcompat$advancedWorldTemperature = overlays.getDeclaredField("ADVANCED_WORLD_TEMP");
             modcompat$advancedWorldTemperature.setAccessible(true);
 
-            modcompat$worldGaugeEnabledHolder = settings.getField("WORLD_GAUGE_ENABLED").get(null);
+            modcompat$bodyReadoutEnabledHolder = settings.getField("BODY_READOUT_ENABLED").get(null);
             modcompat$moveBodyIconHolder = settings.getField("MOVE_BODY_ICON_WHEN_ADVANCED").get(null);
-            modcompat$dynamicHolderGet = modcompat$worldGaugeEnabledHolder.getClass().getMethod("get");
+            modcompat$dynamicHolderGet = modcompat$bodyReadoutEnabledHolder.getClass().getMethod("get");
             return true;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
             modcompat$advancedWorldTemperature = null;
-            modcompat$worldGaugeEnabledHolder = null;
+            modcompat$bodyReadoutEnabledHolder = null;
             modcompat$moveBodyIconHolder = null;
             modcompat$dynamicHolderGet = null;
             return false;

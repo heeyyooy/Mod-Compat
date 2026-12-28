@@ -7,8 +7,7 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 /**
  * Sleep Tight replaces vanilla's experience bar with the bed-familiarity bar while resting.
- * Its level text starts eight pixels above the center position used by Cold Sweat's custom
- * experience-level layout. Move all five outlined text draws together by eight GUI pixels.
+ * Center the outlined bed-level text on the five-pixel progress bar.
  */
 @Pseudo
 @Mixin(targets = "net.mehvahdjukaar.sleep_tight.client.SleepGuiOverlay", remap = false)
@@ -28,34 +27,34 @@ public abstract class SleepTightBedExperienceLevelMixin {
             at = @At(value = "INVOKE", target = DRAW_STRING, ordinal = 0),
             index = 3, remap = false)
     private static int modcompat$lowerBedLevelTextOutlineRight(int y) {
-        return y + 8;
+        return y + 6;
     }
 
     @ModifyArg(method = RENDER_BAR_METHOD,
             at = @At(value = "INVOKE", target = DRAW_STRING, ordinal = 1),
             index = 3, remap = false)
     private static int modcompat$lowerBedLevelTextOutlineLeft(int y) {
-        return y + 8;
+        return y + 6;
     }
 
     @ModifyArg(method = RENDER_BAR_METHOD,
             at = @At(value = "INVOKE", target = DRAW_STRING, ordinal = 2),
             index = 3, remap = false)
     private static int modcompat$lowerBedLevelTextOutlineBottom(int y) {
-        return y + 8;
+        return y + 6;
     }
 
     @ModifyArg(method = RENDER_BAR_METHOD,
             at = @At(value = "INVOKE", target = DRAW_STRING, ordinal = 3),
             index = 3, remap = false)
     private static int modcompat$lowerBedLevelTextOutlineTop(int y) {
-        return y + 8;
+        return y + 6;
     }
 
     @ModifyArg(method = RENDER_BAR_METHOD,
             at = @At(value = "INVOKE", target = DRAW_STRING, ordinal = 4),
             index = 3, remap = false)
     private static int modcompat$lowerBedLevelText(int y) {
-        return y + 8;
+        return y + 6;
     }
 }
