@@ -79,7 +79,7 @@ public abstract class ColdSweatDragonFlightHudMixin {
             at = @At(
                     value = "INVOKE",
                     target = "Lcom/momosoftworks/coldsweat/util/serialization/DynamicHolder;get()Ljava/lang/Object;",
-                    ordinal = 4
+                    ordinal = 5
             ),
             remap = false
     )
