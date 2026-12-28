@@ -51,7 +51,9 @@
     "SwivelPunchyHandTransitionMixin",
     "IronsArtificeFreeLookScopeMixin",
     "IronsArtificeFreeLookAmmoHudMixin",
-    "IronsArtificeFreeLookCrosshairMixin"
+    "IronsArtificeFreeLookCrosshairMixin",
+    "TouchMotionSpatialGuiScreenMixin",
+    "TouchMotionSpatialGuiSightMixin"
   ],
   "injectors": {
     "defaultRequire": 1
