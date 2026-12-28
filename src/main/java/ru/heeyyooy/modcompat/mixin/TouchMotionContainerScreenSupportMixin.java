@@ -1,6 +1,5 @@
 package ru.heeyyooy.modcompat.mixin;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.Container;
@@ -14,11 +13,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.heeyyooy.modcompat.compat.TouchMotionSpatialGuiCompat;
 
 /**
- * Lets Touch'n Motion's container-search gesture recognize inventory block entities which
- * implement Container directly instead of extending BaseContainerBlockEntity.
+ * Lets Touch'n Motion recognize custom inventory block entities which implement Container
+ * directly, without adding a compile-time dependency on Touch'n Motion itself.
  *
- * The exact clicked block is supplied by TouchMotionSpatialGuiCompat when its world menu opens.
- * Workstations such as crafting tables and brewing stands keep their existing specialized poses.
+ * The exact clicked block and active menu are checked by Mod Compat's optional integration bridge.
+ * Workstations such as crafting tables and brewing stands keep their specialized poses.
  */
 @Pseudo
 @Mixin(targets = "strm.touchnmotion.gesture.ContainerSearch", remap = false)
@@ -28,14 +27,7 @@ public abstract class TouchMotionContainerScreenSupportMixin {
             AbstractClientPlayer player,
             BlockPos pos,
             CallbackInfoReturnable<Boolean> cir) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (player != minecraft.player
-                || !Boolean.TRUE.equals(strm.touchnmotion.net.Inputs.menu(player))) {
-            return;
-        }
-
-        BlockPos menuPos = strm.touchnmotion.net.Inputs.menuPos(player);
-        if (!pos.equals(menuPos)) {
+        if (!TouchMotionSpatialGuiCompat.isCurrentContainerAt(player, pos)) {
             return;
         }
 
