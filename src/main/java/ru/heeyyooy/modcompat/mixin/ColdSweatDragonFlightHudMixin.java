@@ -43,7 +43,7 @@ public abstract class ColdSweatDragonFlightHudMixin {
         }
     }
 
-    /** Raises the body-temperature icon four pixels while mounted, independently of config. */
+    /** Raises the body-temperature icon eleven pixels while mounted, independently of config. */
     @ModifyArg(
             method = "lambda$static$4" + GUI_LAYER_METHOD,
             at = @At(
@@ -92,6 +92,6 @@ public abstract class ColdSweatDragonFlightHudMixin {
 
     @Unique
     private static int modcompat$bodyIconVerticalAdjustment() {
-        return DragonFlightState.isRidingBookOfDragonsDragon() ? -4 : 0;
+        return DragonFlightState.isRidingBookOfDragonsDragon() ? -11 : 0;
     }
 }
