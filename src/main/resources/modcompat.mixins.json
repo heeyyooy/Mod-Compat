@@ -45,6 +45,7 @@
     "AnimatedHeartsDragonFlightHudMixin",
     "ColdSweatDragonFlightHudMixin",
     "QuarkInBedEmoteButtonMixin",
+    "SleepTightBedStatusOverlayMixin",
     "SwivelFishingCinematicMixin",
     "IronsArtificeMountedAimMixin",
     "SwivelMountedHorseRiderRotationMixin",
