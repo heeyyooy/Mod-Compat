@@ -35,8 +35,16 @@ public final class SleepTightBedStatusOverlay {
     private static Method getBedFamiliarity;
 
     private static volatile Bounds replacementBounds;
+    private static volatile int mouseX;
+    private static volatile int mouseY;
 
     private SleepTightBedStatusOverlay() {
+    }
+
+    /** Updates the screen-space mouse position before Sleep Tight draws its bed tooltip. */
+    public static void updateMousePosition(int x, int y) {
+        mouseX = x;
+        mouseY = y;
     }
 
     /**
@@ -67,30 +75,34 @@ public final class SleepTightBedStatusOverlay {
         int textWidth = font.width(label);
         int textLeft = (screenWidth - textWidth) / 2;
 
-        // Ji AFK Cinematic uses a 16%-height lower letterbox bar. Keep the panel centered
-        // horizontally and align its bottom edge just above the in-bed chat input.
-        int letterboxHeight = Math.round(screenHeight * 0.16F);
-        int labelY = screenHeight - 47;
-
+        // Keep the label close to the chat input, but leave a clear gap below the progress line.
+        int labelY = screenHeight - 31;
         int barWidth = Math.min(110, Math.max(48, screenWidth - 24));
         int barLeft = (screenWidth - barWidth) / 2;
-        int barTop = labelY + 12;
+        int barTop = labelY + 11;
         int barBottom = barTop + 2;
         int barRight = barLeft + barWidth;
 
-        graphics.drawString(font, label, textLeft, labelY, 0xFFF0F2F5, true);
-        graphics.fill(barLeft, barTop, barRight, barBottom, 0xAA4A515B);
-
-        int progressWidth = Math.round(barWidth * status.familiarity());
-        if (progressWidth > 0) {
-            graphics.fill(barLeft, barTop, barLeft + progressWidth, barBottom, 0xFFE2B85D);
-        }
-
-        replacementBounds = new Bounds(
+        Bounds bounds = new Bounds(
                 Math.min(textLeft, barLeft) - 4,
                 labelY - 2,
                 Math.max(textLeft + textWidth, barRight) + 4,
                 barBottom + 3);
+        replacementBounds = bounds;
+
+        boolean hovered = bounds.contains(mouseX, mouseY);
+        int textColor = hovered ? 0xFFF0F2F5 : 0x80F0F2F5;
+        int trackColor = hovered ? 0xAA4A515B : 0x554A515B;
+        int progressColor = hovered ? 0xFFE2B85D : 0x88E2B85D;
+
+        graphics.drawString(font, label, textLeft, labelY, textColor, true);
+        graphics.fill(barLeft, barTop, barRight, barBottom, trackColor);
+
+        int progressWidth = Math.round(barWidth * status.familiarity());
+        if (progressWidth > 0) {
+            graphics.fill(barLeft, barTop, barLeft + progressWidth, barBottom, progressColor);
+        }
+
         return true;
     }
 
@@ -100,9 +112,9 @@ public final class SleepTightBedStatusOverlay {
     }
 
     /** Checks whether the mouse is over the replacement status panel. */
-    public static boolean isMouseOverReplacement(int mouseX, int mouseY) {
+    public static boolean isMouseOverReplacement(int x, int y) {
         Bounds bounds = replacementBounds;
-        return bounds != null && bounds.contains(mouseX, mouseY);
+        return bounds != null && bounds.contains(x, y);
     }
 
     private static boolean isLetterboxVisible() {

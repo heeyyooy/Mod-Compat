@@ -7,11 +7,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * Reverses Sleep Tight's vanilla bed-click modifier:
- * - ordinary RMB falls through to vanilla and starts sleeping immediately;
- * - Shift+RMB is treated as Sleep Tight's secondary-free interaction and lays the player down.
+ * Preserves Sleep Tight's native bed interaction:
+ * right-click lays the player down, Space starts sleeping, and Shift gets up.
  *
- * Sleep Tight's sleep_immediately option should remain false so Shift+RMB stays in the resting pose.
+ * A Shift-click-to-lay-down override is intentionally not used because Shift is also
+ * Sleep Tight's dismount control while the player is mounted on its BedEntity.
  */
 @Pseudo
 @Mixin(targets = "net.mehvahdjukaar.sleep_tight.core.ModEvents", remap = false)
@@ -28,9 +28,7 @@ public abstract class SleepTightBedInteractionMixin {
             ),
             remap = false
     )
-    private static boolean modcompat$mapShiftRightClickToRest(Player player) {
-        // The target call is made only after Sleep Tight has found a valid bed with BedData.
-        // Return true for a normal click (let vanilla sleep), false for Shift (Sleep Tight laydown).
-        return !player.isShiftKeyDown();
+    private static boolean modcompat$preserveNativeBedInteraction(Player player) {
+        return player.isSecondaryUseActive();
     }
 }

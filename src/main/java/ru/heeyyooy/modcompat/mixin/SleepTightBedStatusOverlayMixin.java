@@ -1,11 +1,14 @@
 package ru.heeyyooy.modcompat.mixin;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.InBedChatScreen;
 import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.heeyyooy.modcompat.compat.SleepTightBedStatusOverlay;
 
 /** Replaces Sleep Tight's bed icon and transfers its tooltip hitbox to the compact status panel. */
@@ -14,6 +17,17 @@ import ru.heeyyooy.modcompat.compat.SleepTightBedStatusOverlay;
 public abstract class SleepTightBedStatusOverlayMixin {
     private static final String BED_SCREEN_OVERLAY_METHOD =
             "renderBedScreenOverlay(Lnet/minecraft/client/gui/screens/InBedChatScreen;Lnet/minecraft/client/gui/GuiGraphics;II)V";
+
+    /** Captures the current pointer so the compact panel can brighten on hover. */
+    @Inject(method = BED_SCREEN_OVERLAY_METHOD, at = @At("HEAD"), remap = false)
+    private static void modcompat$updateBedProgressPointer(
+            InBedChatScreen screen,
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            CallbackInfo ci) {
+        SleepTightBedStatusOverlay.updateMousePosition(mouseX, mouseY);
+    }
 
     /** The first blit in this method is the bed information icon; the second is Dreamer Essence. */
     @Redirect(
