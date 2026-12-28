@@ -70,8 +70,7 @@ public final class SleepTightBedStatusOverlay {
         // Ji AFK Cinematic uses a 16%-height lower letterbox bar. Keep the panel centered
         // horizontally and align its bottom edge just above the in-bed chat input.
         int letterboxHeight = Math.round(screenHeight * 0.16F);
-        int labelY = Math.max(screenHeight - 53, screenHeight - letterboxHeight + 4);
-        labelY = Math.min(labelY, screenHeight - 51);
+        int labelY = screenHeight - 47;
 
         int barWidth = Math.min(110, Math.max(48, screenWidth - 24));
         int barLeft = (screenWidth - barWidth) / 2;
