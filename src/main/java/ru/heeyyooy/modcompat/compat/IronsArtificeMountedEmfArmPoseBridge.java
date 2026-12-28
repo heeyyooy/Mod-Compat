@@ -43,7 +43,8 @@ public final class IronsArtificeMountedEmfArmPoseBridge {
 
     private static Method setBodyState;
     private static Method clearBodyState;
-    private static Object holdingGunState;
+    // Touch'n Motion deliberately ignores BodyStates whose names start with "tnm_".
+    private static final String BODY_STATE = "tnm_irons_artifice_holding_gun";
     private static Object armsPartArray;
 
     private static UUID activePlayerId;
@@ -106,8 +107,8 @@ public final class IronsArtificeMountedEmfArmPoseBridge {
                     bodyBase
             );
 
-            if (setBodyState != null && holdingGunState != null && armsPartArray != null) {
-                setBodyState.invoke(null, playerId, holdingGunState, 1.0F, armsPartArray);
+            if (setBodyState != null && armsPartArray != null) {
+                setBodyState.invoke(null, playerId, BODY_STATE, 1.0F, armsPartArray);
             }
 
             activePlayerId = playerId;
@@ -131,8 +132,8 @@ public final class IronsArtificeMountedEmfArmPoseBridge {
             if (clearPoses != null) {
                 clearPoses.invoke(null, playerId, SOURCE);
             }
-            if (clearBodyState != null && holdingGunState != null) {
-                clearBodyState.invoke(null, playerId, holdingGunState);
+            if (clearBodyState != null) {
+                clearBodyState.invoke(null, playerId, BODY_STATE);
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError exception) {
             warnFailure(exception);
@@ -213,8 +214,6 @@ public final class IronsArtificeMountedEmfArmPoseBridge {
                     "set", UUID.class, String.class, float.class, bodyPartArrayClass);
             clearBodyState = bodyStatesClass.getMethod(
                     "clear", UUID.class, String.class);
-            holdingGunState = bodyStatesClass.getField("HOLDING_GUN").get(null);
-
             Object arms = Array.newInstance(bodyPartClass, 1);
             @SuppressWarnings({"rawtypes", "unchecked"})
             Object armsValue = Enum.valueOf((Class<? extends Enum>) bodyPartClass, "ARMS");
@@ -224,7 +223,6 @@ public final class IronsArtificeMountedEmfArmPoseBridge {
             // Pose snapshots are sufficient; BodyStates is an optional signal for compatible packs.
             setBodyState = null;
             clearBodyState = null;
-            holdingGunState = null;
             armsPartArray = null;
         }
     }
