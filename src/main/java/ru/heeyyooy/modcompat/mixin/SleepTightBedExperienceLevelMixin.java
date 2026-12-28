@@ -27,34 +27,34 @@ public abstract class SleepTightBedExperienceLevelMixin {
             at = @At(value = "INVOKE", target = DRAW_STRING, ordinal = 0),
             index = 3, remap = false)
     private static int modcompat$lowerBedLevelTextOutlineRight(int y) {
-        return y + 6;
+        return y + 5;
     }
 
     @ModifyArg(method = RENDER_BAR_METHOD,
             at = @At(value = "INVOKE", target = DRAW_STRING, ordinal = 1),
             index = 3, remap = false)
     private static int modcompat$lowerBedLevelTextOutlineLeft(int y) {
-        return y + 6;
+        return y + 5;
     }
 
     @ModifyArg(method = RENDER_BAR_METHOD,
             at = @At(value = "INVOKE", target = DRAW_STRING, ordinal = 2),
             index = 3, remap = false)
     private static int modcompat$lowerBedLevelTextOutlineBottom(int y) {
-        return y + 6;
+        return y + 5;
     }
 
     @ModifyArg(method = RENDER_BAR_METHOD,
             at = @At(value = "INVOKE", target = DRAW_STRING, ordinal = 3),
             index = 3, remap = false)
     private static int modcompat$lowerBedLevelTextOutlineTop(int y) {
-        return y + 6;
+        return y + 5;
     }
 
     @ModifyArg(method = RENDER_BAR_METHOD,
             at = @At(value = "INVOKE", target = DRAW_STRING, ordinal = 4),
             index = 3, remap = false)
     private static int modcompat$lowerBedLevelText(int y) {
-        return y + 6;
+        return y + 5;
     }
 }

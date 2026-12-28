@@ -67,6 +67,7 @@
   },
   "mixins": [
     "SleepTightBedInteractionMixin",
+    "SleepTightBedEntityMixin",
     "SwivelMountedHorseAttackMixin",
     "SwivelMountedWeaponUseMixin"
   ]
