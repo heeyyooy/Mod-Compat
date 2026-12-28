@@ -86,6 +86,24 @@ public final class SwivelAimBridge {
     }
 
     /**
+     * Yaw for rendering the local player's first-person model during mounted Swivel Free Look.
+     * Better Combat's Player Animator renders a third-person player model as the first-person
+     * arm rig; that model otherwise inherits the horse-aligned body yaw. Override only the
+     * LivingEntityRenderer setup yaw so the sword animation is oriented with the camera while
+     * the real player and horse rotations remain untouched.
+     */
+    public static float mountedFreeLookRenderYaw(Entity entity, float originalYaw) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (entity == null || entity != minecraft.player
+                || !isMountedFirstPersonFreeLookActive(entity)) {
+            return originalYaw;
+        }
+
+        AimRotation aim = readMountedOrbitAim(entity);
+        return aim == null ? originalYaw : aim.yaw();
+    }
+
+    /**
      * Free Look presentation changes intended for walking only. Mounted players keep their
      * hands, scope controls and HUD so they can aim and shoot around the mount.
      */
