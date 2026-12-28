@@ -37,6 +37,8 @@ public final class TouchMotionSpatialGuiCompat {
     private static BlockPos pendingBlockUse;
     private static Object pendingBlockUseLevel;
     private static long pendingBlockUseTick = Long.MIN_VALUE;
+    private static BlockPos activeContainerPos;
+    private static Object activeContainerLevel;
 
     private TouchMotionSpatialGuiCompat() {
     }
@@ -58,6 +60,8 @@ public final class TouchMotionSpatialGuiCompat {
         pendingBlockUse = null;
         pendingBlockUseLevel = null;
         pendingBlockUseTick = Long.MIN_VALUE;
+        activeContainerPos = null;
+        activeContainerLevel = null;
         clearContainerPose(minecraft.player);
     }
 
@@ -71,6 +75,19 @@ public final class TouchMotionSpatialGuiCompat {
         pendingBlockUse = hit.getBlockPos().immutable();
         pendingBlockUseLevel = player.level();
         pendingBlockUseTick = player.level().getGameTime();
+    }
+
+    /**
+     * Whether the current world-container screen is tied to this exact clicked block.
+     * Kept here rather than calling Touch'n Motion classes directly: that mod is optional.
+     */
+    public static boolean isCurrentContainerAt(AbstractClientPlayer player, BlockPos pos) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (player != minecraft.player || activeContainerPos == null
+                || activeContainerLevel != player.level() || !activeContainerPos.equals(pos)) {
+            return false;
+        }
+        return isActiveWorldContainer(player, minecraft.screen);
     }
 
     private static boolean isActiveWorldContainer(LocalPlayer player, Screen screen) {
@@ -91,12 +108,17 @@ public final class TouchMotionSpatialGuiCompat {
         pendingBlockUse = null;
         pendingBlockUseLevel = null;
         pendingBlockUseTick = Long.MIN_VALUE;
+        activeContainerPos = null;
+        activeContainerLevel = null;
 
         if (pos == null || level != player.level()
                 || player.level().getGameTime() - tick < 0
                 || player.level().getGameTime() - tick > 20) {
             return;
         }
+
+        activeContainerPos = pos.immutable();
+        activeContainerLevel = player.level();
 
         resolveTouchMotionApi();
         try {
