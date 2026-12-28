@@ -51,6 +51,7 @@
     "EmiCuriosEffectOffsetMixin",
     "EmiCuriosExclusionAreasMixin",
     "JadeCompactF3OverlayMixin",
+    "SupplementariesQuiverPlayerExtensionMixin",
     "SwivelFishingCinematicMixin",
     "IronsArtificeMountedAimMixin",
     "SwivelMountedHorseRiderRotationMixin",

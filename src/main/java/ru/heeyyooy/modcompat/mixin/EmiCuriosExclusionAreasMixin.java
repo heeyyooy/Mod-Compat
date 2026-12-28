@@ -36,7 +36,8 @@ public abstract class EmiCuriosExclusionAreasMixin {
         int left = EmiCuriosHudLayout.getScreenInt(screen, "leftPos");
         int top = EmiCuriosHudLayout.getScreenInt(screen, "topPos");
         int imageHeight = EmiCuriosHudLayout.getScreenInt(screen, "imageHeight");
-        if (left < 0 || top < 0 || imageHeight <= 0) {
+        int screenHeight = EmiCuriosHudLayout.getScreenInt(screen, "height");
+        if (left < 0 || top < 0 || imageHeight <= 0 || screenHeight <= 0) {
             return;
         }
 
@@ -56,17 +57,20 @@ public abstract class EmiCuriosExclusionAreasMixin {
             return;
         }
 
-        int effects = EmiCuriosHudLayout.getActiveEffectCount();
-        if (effects > 0) {
-            // Reserve the compressed effect column even for a single active effect.
+        if (EmiCuriosHudLayout.getActiveEffectCount() > 0) {
+            /*
+             * EMI only constrains a sidebar when the overlapping rectangle covers a
+             * significant fraction of its height. A one-icon rectangle is too short and
+             * gets ignored, while a full-height narrow strip makes the exclusion effective
+             * as soon as the player has one effect.
+             */
             int effectX = left - curiosWidth - 34;
-            int effectHeight = effects * 33;
             EmiCuriosHudLayout.addEmiBounds(
                     exclusions,
                     effectX,
-                    top,
+                    0,
                     32,
-                    effectHeight
+                    screenHeight
             );
         }
     }
