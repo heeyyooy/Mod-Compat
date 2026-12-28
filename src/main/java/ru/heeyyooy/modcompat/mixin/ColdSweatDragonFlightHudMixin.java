@@ -141,7 +141,7 @@ public abstract class ColdSweatDragonFlightHudMixin {
             modcompat$moveBodyIconHolder = settings.getField("MOVE_BODY_ICON_WHEN_ADVANCED").get(null);
             modcompat$dynamicHolderGet = modcompat$worldGaugeEnabledHolder.getClass().getMethod("get");
             return true;
-        } catch (ReflectiveOperationException | LinkageError exception) {
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
             modcompat$advancedWorldTemperature = null;
             modcompat$worldGaugeEnabledHolder = null;
             modcompat$moveBodyIconHolder = null;
