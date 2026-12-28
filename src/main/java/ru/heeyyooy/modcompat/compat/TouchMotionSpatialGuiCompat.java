@@ -79,7 +79,9 @@ public final class TouchMotionSpatialGuiCompat {
         }
 
         // InventoryScreen is also a container screen, but it is the player's own inventory.
-        return containerScreen.getMenu() != player.inventoryMenu;
+        // Match the exact menu installed on the player; a stale/hidden screen must not keep a pose alive.
+        return containerScreen.getMenu() == player.containerMenu
+                && containerScreen.getMenu() != player.inventoryMenu;
     }
 
     private static void bindPendingBlockUse(LocalPlayer player) {
