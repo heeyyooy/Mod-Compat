@@ -5,6 +5,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
 
@@ -30,6 +32,11 @@ public final class TouchMotionSpatialGuiCompat {
     private static Method containerStatesForget;
     private static Object containerSearchStates;
     private static Method clientHandsMenuChanged;
+    private static Method clientHandsUsed;
+
+    private static BlockPos pendingBlockUse;
+    private static Object pendingBlockUseLevel;
+    private static long pendingBlockUseTick = Long.MIN_VALUE;
 
     private TouchMotionSpatialGuiCompat() {
     }
@@ -44,10 +51,26 @@ public final class TouchMotionSpatialGuiCompat {
         }
 
         if (isActiveWorldContainer(minecraft.player, screen)) {
+            bindPendingBlockUse(minecraft.player);
             return;
         }
 
+        pendingBlockUse = null;
+        pendingBlockUseLevel = null;
+        pendingBlockUseTick = Long.MIN_VALUE;
         clearContainerPose(minecraft.player);
+    }
+
+    /** Captures the block click that may open a container, even when the interaction result is PASS. */
+    public static void recordBlockUse(LocalPlayer player, BlockHitResult hit) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != player || minecraft.screen != null || !ModList.get().isLoaded("touch_n_motion")) {
+            return;
+        }
+
+        pendingBlockUse = hit.getBlockPos().immutable();
+        pendingBlockUseLevel = player.level();
+        pendingBlockUseTick = player.level().getGameTime();
     }
 
     private static boolean isActiveWorldContainer(LocalPlayer player, Screen screen) {
@@ -57,6 +80,36 @@ public final class TouchMotionSpatialGuiCompat {
 
         // InventoryScreen is also a container screen, but it is the player's own inventory.
         return containerScreen.getMenu() != player.inventoryMenu;
+    }
+
+    private static void bindPendingBlockUse(LocalPlayer player) {
+        BlockPos pos = pendingBlockUse;
+        Object level = pendingBlockUseLevel;
+        long tick = pendingBlockUseTick;
+        pendingBlockUse = null;
+        pendingBlockUseLevel = null;
+        pendingBlockUseTick = Long.MIN_VALUE;
+
+        if (pos == null || level != player.level()
+                || player.level().getGameTime() - tick < 0
+                || player.level().getGameTime() - tick > 20) {
+            return;
+        }
+
+        resolveTouchMotionApi();
+        try {
+            // Touch'n Motion only records a menu origin when useItemOn returned CONSUME.
+            // Some container integrations open their screen while returning PASS; retain the
+            // actual clicked block so ContainerSearch does not have to guess from a stale ray.
+            if (clientHandsUsed != null) {
+                clientHandsUsed.invoke(null, pos);
+            }
+            if (clientHandsMenuChanged != null) {
+                clientHandsMenuChanged.invoke(null);
+            }
+        } catch (ReflectiveOperationException | RuntimeException exception) {
+            logFailure(exception);
+        }
     }
 
     private static void clearContainerPose(LocalPlayer player) {
@@ -114,6 +167,7 @@ public final class TouchMotionSpatialGuiCompat {
                 Class<?> clientHandsClass = Class.forName(
                         "strm.touchnmotion.net.ClientHands", false, loader);
                 clientHandsMenuChanged = clientHandsClass.getMethod("menuChanged");
+                clientHandsUsed = clientHandsClass.getMethod("used", BlockPos.class);
             } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
                 logFailure(exception);
             } finally {
