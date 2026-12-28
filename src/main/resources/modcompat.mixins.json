@@ -32,6 +32,7 @@
     "SwivelMountedAttackRotationMixin",
     "BetterCombatMountedOrbitTargetMixin",
     "BetterCombatMountedTrailAimMixin",
+    "BetterCombatMountedAttackExecutionMixin",
     "VeilDebugGroupStackMixin",
     "EclipticSeasonsSnowModelBetterGrassifyMixin",
     "EclipticSeasonsSnowRenderContextMixin",
