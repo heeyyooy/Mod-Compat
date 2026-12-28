@@ -1055,6 +1055,11 @@ public final class SwivelAimBridge {
         return entity != null && entity.getVehicle() instanceof AbstractHorse;
     }
 
+    /** True when a mounted rider is using Swivel's active third-person Orbit Camera. */
+    public static boolean isMountedThirdPersonOrbitCameraActive(Entity entity) {
+        return isMountedOnHorse(entity) && isOrbitThirdPersonActive(entity);
+    }
+
     /**
      * Starts/extends the independent rider-aim window for a discrete action such as a melee swing
      * or charged-spell release. It is intentionally tied to the current horse, not to the mouse
