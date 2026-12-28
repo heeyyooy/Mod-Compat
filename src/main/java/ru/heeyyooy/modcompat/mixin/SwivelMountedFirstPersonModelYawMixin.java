@@ -19,9 +19,9 @@ public abstract class SwivelMountedFirstPersonModelYawMixin {
             method = "render",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;setupRotations(Lnet/minecraft/world/entity/LivingEntity;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V"
+                    target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;setupRotations(Lnet/minecraft/world/entity/LivingEntity;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V"
             ),
-            require = 0
+            require = 1
     )
     private void modcompat$alignFirstPersonModelToMountedCamera(Args args) {
         Entity entity = (Entity) args.get(0);
