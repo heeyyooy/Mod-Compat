@@ -6,9 +6,8 @@ import net.minecraft.world.entity.Entity;
 import org.slf4j.Logger;
 
 /**
- * Detects when the local player is mounted on a FAUNA Engine base entity.
- * This intentionally covers both grounded riding and flight: riding is the state that conflicts
- * with Swivel's orbit-camera input routing, not FAUNA's current flight animation state.
+ * Detects when the local player is mounted on a FAUNA Engine entity and, separately,
+ * when that mount is a Book of Dragons dragon.
  *
  * FAUNA remains an optional dependency. Detection compares class names in the vehicle's
  * superclass chain, so Mod Compat never links directly to FAUNA classes.
@@ -18,6 +17,10 @@ public final class DragonFlightState {
 
     private static final String FAUNA_BASE_CLASS =
             "net.magister.liberanimalium.chassis.FaunaBase";
+    private static final String FAUNA_CREATURE_CLASS =
+            "net.magister.liberanimalium.chassis.FaunaCreature";
+    private static final String BOOK_OF_DRAGONS_DRAGON_PACKAGE =
+            "net.magister.bookofdragons.entity.custom.dragon.";
 
     private static volatile Entity trackedVehicle;
 
@@ -25,7 +28,7 @@ public final class DragonFlightState {
     }
 
     /**
-     * @return true while the local player is riding a FAUNA base entity, whether grounded or flying
+     * @return true while the local player is riding a FAUNA entity, whether grounded or flying
      */
     public static boolean isRidingDragon() {
         Minecraft minecraft = Minecraft.getInstance();
@@ -35,7 +38,7 @@ public final class DragonFlightState {
         }
 
         Entity vehicle = minecraft.player.getVehicle();
-        if (!isFaunaBase(vehicle)) {
+        if (!isFaunaEntity(vehicle)) {
             updateTrackedVehicle(null);
             return false;
         }
@@ -44,13 +47,42 @@ public final class DragonFlightState {
         return true;
     }
 
-    private static boolean isFaunaBase(Entity entity) {
+    /**
+     * @return true while the local player is mounted on a Book of Dragons dragon, including
+     *         while the dragon is grounded, walking, climbing, swimming, or flying
+     */
+    public static boolean isRidingBookOfDragonsDragon() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null) {
+            return false;
+        }
+
+        Entity vehicle = minecraft.player.getVehicle();
+        return isFaunaEntity(vehicle) && isBookOfDragonsDragon(vehicle);
+    }
+
+    private static boolean isFaunaEntity(Entity entity) {
         if (entity == null) {
             return false;
         }
 
         for (Class<?> type = entity.getClass(); type != null; type = type.getSuperclass()) {
-            if (FAUNA_BASE_CLASS.equals(type.getName())) {
+            String className = type.getName();
+            if (FAUNA_BASE_CLASS.equals(className) || FAUNA_CREATURE_CLASS.equals(className)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean isBookOfDragonsDragon(Entity entity) {
+        if (entity == null) {
+            return false;
+        }
+
+        for (Class<?> type = entity.getClass(); type != null; type = type.getSuperclass()) {
+            if (type.getName().startsWith(BOOK_OF_DRAGONS_DRAGON_PACKAGE)) {
                 return true;
             }
         }
