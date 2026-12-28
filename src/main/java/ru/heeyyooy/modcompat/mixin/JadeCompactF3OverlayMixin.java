@@ -93,7 +93,7 @@ public abstract class JadeCompactF3OverlayMixin {
             setStaticField(overlay, "alpha", 0.0F);
             setStaticField(overlay, "lingerTooltip", null);
             setStaticField(overlay, "disappearTicks", 0.0F);
-        } catch (ClassNotFoundException | LinkageError | RuntimeException ignored) {
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
             // Jade may be unloaded while the optional integration is resolving.
         }
     }
