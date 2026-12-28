@@ -3,7 +3,6 @@ package ru.heeyyooy.modcompat.mixin;
 import net.minecraft.client.gui.GuiGraphics;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -12,7 +11,8 @@ import ru.heeyyooy.modcompat.compat.EmiCuriosHudLayout;
 
 /**
  * Moves EMI's left-compressed effect column outside Curios' slot panel while Curios is open.
- * The temporary leftPos adjustment only exists during EffectRenderingInventoryScreen rendering.
+ * leftPos is inherited from AbstractContainerScreen, so it is accessed through its accessor
+ * mixin rather than shadowed on EffectRenderingInventoryScreen.
  */
 @Pseudo
 @Mixin(
@@ -20,9 +20,6 @@ import ru.heeyyooy.modcompat.compat.EmiCuriosHudLayout;
         priority = 900
 )
 public abstract class EmiCuriosEffectOffsetMixin {
-    @Shadow
-    protected int leftPos;
-
     @Unique
     private int modcompat$curiosEffectOffset;
 
@@ -44,7 +41,9 @@ public abstract class EmiCuriosEffectOffsetMixin {
 
         int panelWidth = EmiCuriosHudLayout.getCuriosPanelWidth(this);
         if (panelWidth > 0) {
-            this.leftPos -= panelWidth;
+            AbstractContainerScreenAccessor access =
+                    (AbstractContainerScreenAccessor) (Object) this;
+            access.modcompat$setLeftPos(access.modcompat$getLeftPos() - panelWidth);
             this.modcompat$curiosEffectOffset = panelWidth;
         }
     }
@@ -57,7 +56,9 @@ public abstract class EmiCuriosEffectOffsetMixin {
             CallbackInfo ci
     ) {
         if (this.modcompat$curiosEffectOffset > 0) {
-            this.leftPos += this.modcompat$curiosEffectOffset;
+            AbstractContainerScreenAccessor access =
+                    (AbstractContainerScreenAccessor) (Object) this;
+            access.modcompat$setLeftPos(access.modcompat$getLeftPos() + this.modcompat$curiosEffectOffset);
             this.modcompat$curiosEffectOffset = 0;
         }
     }

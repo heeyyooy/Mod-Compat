@@ -47,6 +47,7 @@
     "QuarkInBedEmoteButtonMixin",
     "SleepTightBedStatusOverlayMixin",
     "SleepTightBedExperienceLevelMixin",
+    "AbstractContainerScreenAccessor",
     "EmiCuriosEffectOffsetMixin",
     "EmiCuriosExclusionAreasMixin",
     "JadeCompactF3OverlayMixin",
