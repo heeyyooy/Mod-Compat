@@ -804,7 +804,7 @@ public final class SwivelAimBridge {
                 rider.yRotO,
                 rider.xRotO,
                 living != null ? living.getYHeadRot() : rider.getYRot(),
-                living != null ? living.getYBodyRot() : rider.getYRot()
+                living != null ? living.yBodyRot : rider.getYRot()
         ));
 
         rider.setYRot(aim.yaw());
