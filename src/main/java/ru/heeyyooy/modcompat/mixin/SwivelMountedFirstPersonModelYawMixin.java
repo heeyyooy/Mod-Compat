@@ -24,7 +24,7 @@ public abstract class SwivelMountedFirstPersonModelYawMixin {
             require = 0
     )
     private void modcompat$alignFirstPersonModelToMountedCamera(Args args) {
-        Entity entity = args.get(0);
+        Entity entity = (Entity) args.get(0);
         float originalYaw = args.get(3);
         args.set(3, SwivelAimBridge.mountedFreeLookRenderYaw(entity, originalYaw));
     }
