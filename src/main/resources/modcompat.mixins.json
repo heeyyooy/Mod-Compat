@@ -35,6 +35,7 @@
     "SwivelMountedFirstPersonModelYawMixin",
     "BetterCombatMountedAttackExecutionMixin",
     "MountedBetterCombatEmfArmPoseMixin",
+    "IronsArtificeMountedEmfArmPoseMixin",
     "VeilDebugGroupStackMixin",
     "EclipticSeasonsSnowModelBetterGrassifyMixin",
     "EclipticSeasonsSnowRenderContextMixin",
