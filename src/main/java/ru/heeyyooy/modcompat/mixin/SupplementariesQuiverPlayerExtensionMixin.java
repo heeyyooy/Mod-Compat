@@ -3,9 +3,9 @@ package ru.heeyyooy.modcompat.mixin;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
@@ -20,9 +20,6 @@ import org.spongepowered.asm.mixin.injection.Redirect;
         remap = false
 )
 public abstract class SupplementariesQuiverPlayerExtensionMixin {
-    @Shadow
-    protected abstract EntityModel<?> getParentModel();
-
     @Redirect(
             method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;"
                     + "Lnet/minecraft/client/renderer/MultiBufferSource;"
@@ -40,7 +37,8 @@ public abstract class SupplementariesQuiverPlayerExtensionMixin {
             ModelPart body,
             PoseStack poseStack
     ) {
-        EntityModel<?> parentModel = this.getParentModel();
+        EntityModel<?> parentModel =
+                ((RenderLayerModelAccessor) (Object) this).modcompat$invokeGetParentModel();
         if (parentModel != null) {
             parentModel.root().translateAndRotate(poseStack);
         }
