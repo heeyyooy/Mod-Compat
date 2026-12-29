@@ -5,14 +5,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.world.entity.Entity;
-import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
 import ru.heeyyooy.modcompat.compat.DragonFlightState;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -21,92 +18,57 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Copies FAUNA's live PlayerModel rider transforms to EMF's separate CEM model
- * before EMF evaluates the resource-pack animations, then restores those same
- * transforms after the animation pass.
+ * Transfers FAUNA's already-computed rider pose to the actual vanilla parts
+ * rendered by EMF. The transfer brackets EMFModelPartRoot.animate(), so it
+ * happens after PlayerModel.setupAnim() has run and after CEM has evaluated
+ * its animation expressions, but before the model parts are rendered.
  *
- * EMFModelPartVanilla is a separate copy of the vanilla model parts, not the same
- * ModelPart instances that FAUNA modifies in PlayerModelRiderPoseMixin. Restoring
- * the PlayerRenderer model therefore cannot affect the parts that EMF renders.
- *
- * Player Extension X's player_face.jpm is attached beneath the CEM head. We restore
- * only the six top-level humanoid parts, so face children (eyes, pupils, eyelids
- * and blinks) remain animated.
+ * EMFAnimationHook is an abstract class in EMF 3.3.17, not an interface;
+ * it cannot be registered through java.lang.reflect.Proxy.
  */
 public final class PlayerExtensionFaunaPoseBridge {
     private static final Logger LOGGER = LogUtils.getLogger();
-
     private static final String FAUNA_PAUSE_HOST =
             "net.magister.liberanimalium.interop.ForeignModels";
+    private static final String EMF_STATE_CLASS =
+            "traben.entity_model_features.models.animation.state.EMFState";
 
-    private static final String[] PLAYER_PART_NAMES = {
-            "head", "body", "right_arm", "left_arm", "right_leg", "left_leg"
+    private static final PartBinding[] PART_BINDINGS = {
+            new PartBinding(new String[]{"head"}, "head", true),
+            new PartBinding(new String[]{"body"}, "body", true),
+            new PartBinding(new String[]{"right_arm"}, "rightArm", true),
+            new PartBinding(new String[]{"left_arm"}, "leftArm", true),
+            new PartBinding(new String[]{"right_leg"}, "rightLeg", true),
+            new PartBinding(new String[]{"left_leg"}, "leftLeg", true),
+
+            // FAUNA copies the six rider transforms to these skin overlays.
+            new PartBinding(new String[]{"headwear", "hat"}, "hat", false),
+            new PartBinding(new String[]{"jacket"}, "jacket", false),
+            new PartBinding(new String[]{"right_sleeve", "rightSleeve"}, "rightSleeve", false),
+            new PartBinding(new String[]{"left_sleeve", "leftSleeve"}, "leftSleeve", false),
+            new PartBinding(new String[]{"right_pants", "rightPants"}, "rightPants", false),
+            new PartBinding(new String[]{"left_pants", "leftPants"}, "leftPants", false)
     };
 
     private static final ThreadLocal<Deque<PoseFrame>> POSE_FRAMES =
             ThreadLocal.withInitial(ArrayDeque::new);
 
-    private static volatile boolean registrationAttempted;
-    private static volatile boolean registrationWarningLogged;
-    private static volatile boolean poseWarningLogged;
-    private static volatile boolean bypassLogged;
-    private static volatile boolean poseSyncLogged;
-
     private static volatile PlayerModelAccess playerModelAccess;
+    private static volatile Method emfStateMethod;
+    private static volatile boolean pauseBypassLogged;
+    private static volatile boolean poseSyncLogged;
+    private static volatile boolean poseWarningLogged;
 
     private PlayerExtensionFaunaPoseBridge() {
     }
 
-    /** Registers an EMF animation hook when EMF, FAUNA and Book of Dragons are present. */
-    public static void register() {
-        if (registrationAttempted) {
-            return;
-        }
-        registrationAttempted = true;
-
-        if (!ModList.get().isLoaded("entity_model_features")
-                || !ModList.get().isLoaded("faunaengine")
-                || !ModList.get().isLoaded("bookofdragons")) {
-            return;
-        }
-
-        try {
-            ClassLoader loader = PlayerExtensionFaunaPoseBridge.class.getClassLoader();
-            Class<?> api = Class.forName(
-                    "traben.entity_model_features.EMFAnimationApi",
-                    false,
-                    loader
-            );
-            Class<?> hookType = Class.forName(
-                    "traben.entity_model_features.EMFAnimationApi$EMFAnimationHook",
-                    false,
-                    loader
-            );
-
-            Object hook = Proxy.newProxyInstance(
-                    hookType.getClassLoader(),
-                    new Class<?>[]{hookType},
-                    new AnimationHook()
-            );
-
-            Method registerHook = api.getMethod("registerAnimationHook", hookType);
-            Object accepted = registerHook.invoke(null, hook);
-            if (Boolean.TRUE.equals(accepted)) {
-                LOGGER.info("[Mod Compat] Registered Player Extension X / FAUNA EMF rider-pose synchronization.");
-            } else {
-                warnRegistration("EMF rejected the Player Extension X / FAUNA animation hook.", null);
-            }
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError exception) {
-            warnRegistration("Could not register the Player Extension X / FAUNA animation hook.", exception);
-        }
-    }
-
     /**
-     * Skips only FAUNA's own animation-pause predicate for the local player riding
-     * a Book of Dragons dragon. All other EMF pause conditions remain active.
+     * Skips only FAUNA's own EMF pause predicate for the local player riding
+     * a Book of Dragons dragon. Other EMF pause predicates still execute.
      */
     public static boolean shouldIgnoreFaunaPauseCondition(Object pauseCondition, Object emfEntity) {
-        if (!isFaunaPauseCondition(pauseCondition) || !(emfEntity instanceof net.minecraft.world.entity.player.Player entity)) {
+        if (!isFaunaPauseCondition(pauseCondition)
+                || !(emfEntity instanceof net.minecraft.world.entity.player.Player entity)) {
             return false;
         }
 
@@ -117,8 +79,8 @@ public final class PlayerExtensionFaunaPoseBridge {
             return false;
         }
 
-        if (!bypassLogged) {
-            bypassLogged = true;
+        if (!pauseBypassLogged) {
+            pauseBypassLogged = true;
             LOGGER.info("[Mod Compat] Ignoring only FAUNA's EMF pause predicate for the local Book of Dragons rider.");
         }
         return true;
@@ -140,41 +102,22 @@ public final class PlayerExtensionFaunaPoseBridge {
         return pauseCondition.getClass().getName().startsWith(FAUNA_PAUSE_HOST + "$$Lambda");
     }
 
-    private static final class AnimationHook implements InvocationHandler {
-        @Override
-        public Object invoke(Object proxy, Method method, Object[] args) {
-            return switch (method.getName()) {
-                case "onAnimationStart" -> {
-                    beginFrame(args == null || args.length == 0 ? null : args[0]);
-                    yield Boolean.TRUE; // EMF continues into the CEM animation handler.
-                }
-                case "onAnimationEnd" -> {
-                    restoreEmfPlayerPose();
-                    yield null;
-                }
-                case "onBipedPoseCopyStart" -> Boolean.TRUE;
-                case "onBipedPoseCopyEnd" -> null;
-                case "toString" -> "ModCompatPlayerExtensionFaunaPoseHook";
-                case "hashCode" -> System.identityHashCode(proxy);
-                case "equals" -> proxy == (args == null || args.length == 0 ? null : args[0]);
-                default -> null;
-            };
-        }
-    }
-
-    private static void beginFrame(Object context) {
-        PoseFrame frame = new PoseFrame();
+    /**
+     * Called at the head of EMFModelPartRoot.animate(). EMFState already points
+     * to the entity being rendered, and PlayerModel.setupAnim() has completed.
+     */
+    public static void beginAnimation(Object emfRoot) {
+        PoseFrame frame = new PoseFrame(emfRoot);
         POSE_FRAMES.get().push(frame);
 
         try {
             Minecraft minecraft = Minecraft.getInstance();
-            if (context == null
-                    || minecraft.player == null
+            if (emfRoot == null || minecraft.player == null
                     || !DragonFlightState.isRidingBookOfDragonsDragon()) {
                 return;
             }
 
-            Object state = invokeNoArgs(context, "activeState");
+            Object state = getCurrentEmfState();
             if (state == null
                     || Boolean.TRUE.equals(invokeNoArgs(state, "isFirstPersonHand"))) {
                 return;
@@ -185,76 +128,120 @@ public final class PlayerExtensionFaunaPoseBridge {
                 return;
             }
 
-            Object root = invokeNoArgs(context, "animatingModelRoot");
-            if (root == null) {
-                return;
-            }
-
-            Object partsObject = invokeNoArgs(root, "getAllVanillaPartsByNameEMF");
+            Object partsObject = invokeNoArgs(emfRoot, "getAllVanillaPartsByNameEMF");
             if (!(partsObject instanceof Map<?, ?> emfParts)) {
                 return;
             }
 
-            ModelPart[] liveParts = getLivePlayerModelParts(minecraft);
-            if (liveParts == null || liveParts.length != PLAYER_PART_NAMES.length) {
+            PlayerModelAccess access = getPlayerModelAccess(minecraft.player.getClass().getClassLoader());
+            Object renderer = access.rendererMethod.invoke(
+                    minecraft.getEntityRenderDispatcher(),
+                    (Entity) minecraft.player
+            );
+            if (renderer == null) {
                 return;
             }
 
-            ModelPart[] emfPlayerParts = new ModelPart[PLAYER_PART_NAMES.length];
-            for (int i = 0; i < PLAYER_PART_NAMES.length; i++) {
-                Object targetObject = emfParts.get(PLAYER_PART_NAMES[i]);
-                if (!(targetObject instanceof ModelPart target) || liveParts[i] == null) {
-                    return;
-                }
-                emfPlayerParts[i] = target;
+            Object liveModel = access.modelField.get(renderer);
+            if (liveModel == null) {
+                return;
             }
 
-            // Validate all six targets before touching any of them so a partial map
-            // cannot leave a half-applied rider pose behind.
-            for (int i = 0; i < PLAYER_PART_NAMES.length; i++) {
-                PartPoseSnapshot snapshot = new PartPoseSnapshot(emfPlayerParts[i], liveParts[i]);
-                frame.parts.add(snapshot);
-                snapshot.applyRiderPoseToEmfPart();
+            // Do not copy vanilla boat/riding transforms. FAUNA sets this flag
+            // only after RiderAnimator.apply() has successfully written its pose.
+            if (!Boolean.TRUE.equals(access.riderPosedMethod.invoke(liveModel))) {
+                warnPose("The live PlayerRenderer model was not marked as FAUNA-rider-posed; EMF pose transfer was skipped. Model: "
+                        + liveModel.getClass().getName(), null);
+                return;
+            }
+
+            List<PartPoseSnapshot> resolved = new ArrayList<>(PART_BINDINGS.length);
+            for (PartBinding binding : PART_BINDINGS) {
+                ModelPart source = (ModelPart) access.partFields.get(binding.sourceField);
+                ModelPart target = findTargetPart(emfParts, binding.emfNames);
+
+                if (source == null || target == null) {
+                    if (binding.required) {
+                        warnPose("EMF's player model is missing a required CEM part for FAUNA pose transfer: "
+                                + binding.emfNames[0], null);
+                        return;
+                    }
+                    continue;
+                }
+
+                resolved.add(new PartPoseSnapshot(target, source));
+            }
+
+            // All mandatory parts are resolved before any EMF part is modified.
+            frame.parts.addAll(resolved);
+            for (PartPoseSnapshot snapshot : frame.parts) {
+                snapshot.applyRiderPose();
             }
 
             if (!poseSyncLogged) {
                 poseSyncLogged = true;
-                LOGGER.info("[Mod Compat] Copied FAUNA's live PlayerModel pose into EMF's six CEM humanoid parts; face child animations remain active.");
+                LOGGER.info("[Mod Compat] Transferred FAUNA's active dragon-rider pose to EMF's rendered player parts, including skin overlays; CEM face children remain animated.");
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError exception) {
-            for (PartPoseSnapshot part : frame.parts) {
-                try {
-                    part.applyRiderPoseToEmfPart();
-                } catch (RuntimeException | LinkageError ignored) {
-                    // Best-effort rollback for the unlikely case a part setter failed.
-                }
-            }
             frame.parts.clear();
-            warnPose("Could not copy FAUNA's live PlayerModel transforms to EMF's CEM model.", exception);
+            warnPose("Could not transfer FAUNA's dragon-rider pose to EMF's rendered player model.", exception);
         }
     }
 
-    private static ModelPart[] getLivePlayerModelParts(Minecraft minecraft)
-            throws ReflectiveOperationException {
-        PlayerModelAccess access = getPlayerModelAccess(minecraft.player.getClass().getClassLoader());
-        Object renderer = access.rendererMethod.invoke(
-                minecraft.getEntityRenderDispatcher(),
-                (Entity) minecraft.player
-        );
-        if (renderer == null) {
-            return null;
+    /**
+     * Called at the return of EMFModelPartRoot.animate(), after the CEM handler
+     * has run. Reapplying FAUNA's pose here prevents CEM's boat-like sitting
+     * transforms from replacing the dragon-specific pose.
+     */
+    public static void endAnimation(Object emfRoot) {
+        Deque<PoseFrame> frames = POSE_FRAMES.get();
+        if (frames.isEmpty()) {
+            POSE_FRAMES.remove();
+            return;
         }
 
-        Object model = access.modelField.get(renderer);
-        if (model == null) {
-            return null;
+        PoseFrame frame = frames.pop();
+        try {
+            if (frame.root == emfRoot) {
+                for (PartPoseSnapshot snapshot : frame.parts) {
+                    snapshot.applyRiderPose();
+                }
+            } else {
+                warnPose("EMF player pose transfer ended on a different model root than it began.", null);
+            }
+        } catch (RuntimeException | LinkageError exception) {
+            warnPose("Could not reapply FAUNA's dragon-rider pose after EMF CEM animation.", exception);
+        } finally {
+            if (frames.isEmpty()) {
+                POSE_FRAMES.remove();
+            }
         }
+    }
 
-        ModelPart[] result = new ModelPart[PLAYER_PART_NAMES.length];
-        for (int i = 0; i < result.length; i++) {
-            result[i] = (ModelPart) access.partFields[i].get(model);
+    private static ModelPart findTargetPart(Map<?, ?> parts, String[] names) {
+        for (String name : names) {
+            Object value = parts.get(name);
+            if (value instanceof ModelPart modelPart) {
+                return modelPart;
+            }
         }
-        return result;
+        return null;
+    }
+
+    private static Object getCurrentEmfState() throws ReflectiveOperationException {
+        Method method = emfStateMethod;
+        if (method == null) {
+            synchronized (PlayerExtensionFaunaPoseBridge.class) {
+                method = emfStateMethod;
+                if (method == null) {
+                    ClassLoader loader = PlayerExtensionFaunaPoseBridge.class.getClassLoader();
+                    Class<?> stateClass = Class.forName(EMF_STATE_CLASS, false, loader);
+                    method = stateClass.getMethod("state");
+                    emfStateMethod = method;
+                }
+            }
+        }
+        return method.invoke(null);
     }
 
     private static PlayerModelAccess getPlayerModelAccess(ClassLoader loader)
@@ -284,20 +271,26 @@ public final class PlayerExtensionFaunaPoseBridge {
             Field modelField = findField(rendererType, "model");
 
             Class<?> modelType = Class.forName(
-                    "net.minecraft.client.model.HumanoidModel",
+                    "net.minecraft.client.model.PlayerModel",
                     false,
                     loader
             );
-            Field[] partFields = new Field[]{
-                    findField(modelType, "head"),
-                    findField(modelType, "body"),
-                    findField(modelType, "rightArm"),
-                    findField(modelType, "leftArm"),
-                    findField(modelType, "rightLeg"),
-                    findField(modelType, "leftLeg")
+            String[] sourceFields = {
+                    "head", "body", "rightArm", "leftArm", "rightLeg", "leftLeg",
+                    "hat", "jacket", "rightSleeve", "leftSleeve", "rightPants", "leftPants"
             };
+            java.util.Map<String, Field> partFields = new java.util.HashMap<>();
+            for (String fieldName : sourceFields) {
+                partFields.put(fieldName, findField(modelType, fieldName));
+            }
 
-            playerModelAccess = new PlayerModelAccess(rendererMethod, modelField, partFields);
+            Method riderPosedMethod = modelType.getMethod("liberanimalium$riderPosed");
+            playerModelAccess = new PlayerModelAccess(
+                    rendererMethod,
+                    modelField,
+                    partFields,
+                    riderPosedMethod
+            );
             return playerModelAccess;
         }
     }
@@ -319,32 +312,11 @@ public final class PlayerExtensionFaunaPoseBridge {
         return target.getClass().getMethod(methodName).invoke(target);
     }
 
-    private static void restoreEmfPlayerPose() {
-        Deque<PoseFrame> frames = POSE_FRAMES.get();
-        if (frames.isEmpty()) {
-            POSE_FRAMES.remove();
+    private static void warnPose(String message, Throwable exception) {
+        if (poseWarningLogged) {
             return;
         }
-
-        PoseFrame frame = frames.pop();
-        try {
-            for (PartPoseSnapshot part : frame.parts) {
-                part.applyRiderPoseToEmfPart();
-            }
-        } catch (RuntimeException | LinkageError exception) {
-            warnPose("Could not restore FAUNA's pose to EMF's CEM humanoid parts after animation.", exception);
-        } finally {
-            if (frames.isEmpty()) {
-                POSE_FRAMES.remove();
-            }
-        }
-    }
-
-    private static void warnRegistration(String message, Throwable exception) {
-        if (registrationWarningLogged) {
-            return;
-        }
-        registrationWarningLogged = true;
+        poseWarningLogged = true;
         if (exception == null) {
             LOGGER.warn("[Mod Compat] {}", message);
         } else {
@@ -352,28 +324,44 @@ public final class PlayerExtensionFaunaPoseBridge {
         }
     }
 
-    private static void warnPose(String message, Throwable exception) {
-        if (poseWarningLogged) {
-            return;
-        }
-        poseWarningLogged = true;
-        LOGGER.warn("[Mod Compat] {}", message, exception);
-    }
-
     private static final class PlayerModelAccess {
         private final Method rendererMethod;
         private final Field modelField;
-        private final Field[] partFields;
+        private final Map<String, Field> partFields;
+        private final Method riderPosedMethod;
 
-        private PlayerModelAccess(Method rendererMethod, Field modelField, Field[] partFields) {
+        private PlayerModelAccess(
+                Method rendererMethod,
+                Field modelField,
+                Map<String, Field> partFields,
+                Method riderPosedMethod
+        ) {
             this.rendererMethod = rendererMethod;
             this.modelField = modelField;
             this.partFields = partFields;
+            this.riderPosedMethod = riderPosedMethod;
+        }
+    }
+
+    private static final class PartBinding {
+        private final String[] emfNames;
+        private final String sourceField;
+        private final boolean required;
+
+        private PartBinding(String[] emfNames, String sourceField, boolean required) {
+            this.emfNames = emfNames;
+            this.sourceField = sourceField;
+            this.required = required;
         }
     }
 
     private static final class PoseFrame {
+        private final Object root;
         private final List<PartPoseSnapshot> parts = new ArrayList<>();
+
+        private PoseFrame(Object root) {
+            this.root = root;
+        }
     }
 
     private static final class PartPoseSnapshot {
@@ -395,7 +383,7 @@ public final class PlayerExtensionFaunaPoseBridge {
             this.skipDraw = source.skipDraw;
         }
 
-        private void applyRiderPoseToEmfPart() {
+        private void applyRiderPose() {
             target.loadPose(pose);
             target.xScale = xScale;
             target.yScale = yScale;
