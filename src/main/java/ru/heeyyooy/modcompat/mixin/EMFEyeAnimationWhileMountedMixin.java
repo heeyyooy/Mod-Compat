@@ -21,6 +21,24 @@ public abstract class EMFEyeAnimationWhileMountedMixin {
             "lambda$receiveAnimationHandler$9("
                     + "Ltraben/entity_model_features/models/animation/EMFAnimationHandler;I)V";
 
+    /**
+     * Run only Player Extension X's face CEM tree without FAUNA's rider-pose pause.
+     * animateNoPause still executes EMF's animation hooks; the existing redirect
+     * below selectively lets the eye/pupil/blink groups continue.
+     */
+    @Inject(method = "animate()V", at = @At("HEAD"), cancellable = true, remap = false, require = 1)
+    private void modcompat$animateMountedPlayerFace(CallbackInfo ci) {
+        if (!PlayerExtensionEyeAnimationBridge.shouldAnimateMountedPlayerFace(this)) {
+            return;
+        }
+
+        modcompat$animateNoPause();
+        ci.cancel();
+    }
+
+    @Invoker(value = "animateNoPause", remap = false)
+    protected abstract void modcompat$animateNoPause();
+
     @Redirect(
             method = ANIMATION_RUNNER_METHOD,
             at = @At(
