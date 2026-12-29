@@ -106,28 +106,14 @@ public final class PlayerExtensionFaunaPoseBridge {
      * a Book of Dragons dragon. All other EMF pause conditions remain active.
      */
     public static boolean shouldIgnoreFaunaPauseCondition(Object pauseCondition, Object emfEntity) {
-        if (!isFaunaPauseCondition(pauseCondition)
-                || !(emfEntity instanceof traben.entity_model_features.utils.EMFEntity)) {
+        if (!isFaunaPauseCondition(pauseCondition) || !(emfEntity instanceof net.minecraft.world.entity.player.Player entity)) {
             return false;
         }
 
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || !DragonFlightState.isRidingBookOfDragonsDragon()) {
-            return false;
-        }
-
-        try {
-            Object entityUuid = invokeNoArgs(emfEntity, "getUuid");
-            if (!(entityUuid instanceof UUID uuid) || !uuid.equals(minecraft.player.getUUID())) {
-                // Some EMFEntity versions expose the UUID through getUUID().
-                entityUuid = invokeNoArgs(emfEntity, "getUUID");
-                if (!(entityUuid instanceof UUID fallbackUuid)
-                        || !fallbackUuid.equals(minecraft.player.getUUID())) {
-                    return false;
-                }
-            }
-        } catch (ReflectiveOperationException | RuntimeException exception) {
-            warnPose("Could not identify the EMF entity for FAUNA's pause condition.", exception);
+        if (minecraft.player == null
+                || !entity.getUUID().equals(minecraft.player.getUUID())
+                || !DragonFlightState.isRidingBookOfDragonsDragon()) {
             return false;
         }
 
