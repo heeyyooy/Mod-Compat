@@ -67,7 +67,9 @@
     "TouchMotionSpatialGuiScreenMixin",
     "TouchMotionSpatialGuiSightMixin",
     "TouchMotionContainerUseMixin",
-    "TouchMotionContainerScreenSupportMixin"
+    "TouchMotionContainerScreenSupportMixin",
+    "ColdSweatInhospitableToastMixin",
+    "ColdSweatInhospitableChatMixin"
   ],
   "injectors": {
     "defaultRequire": 1
