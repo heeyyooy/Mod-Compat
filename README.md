@@ -4,7 +4,7 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 
 ## Integrations
 
-- **FAUNA Engine / Book of Dragons + EMF + Player Extension X** — keep the separate `player_face.jpm` animation root updating while the local player rides a dragon. Only the face root bypasses FAUNA's rider-pose pause; the normal pause behavior for the body and limbs is retained.
+- **FAUNA Engine / Book of Dragons + EMF + Player Extension X** — ignore only FAUNA's rider-pose pause predicate for the local player while mounted, then restore the six vanilla player-part transforms after EMF evaluates the CEM model. The `player_face.jpm` child parts (eyes, pupils, eyelids and blinks) continue animating, while the rider pose and every other EMF pause condition are preserved.
 
 - **BetterGrassify Reforged 1.8.8 + Ecliptic Seasons 0.15.6.2** — when Ecliptic renders seasonal snow on a grass block, Mod Compat reads BetterGrassify's own Better Snow settings and obtains its side texture through BetterGrassify's `SpriteCalculator`. It adds that sprite as separate outward-facing quads on the horizontal faces of Ecliptic's snowy grass model; the original Ecliptic faces and top snow remain underneath and unchanged. It does not depend on BetterGrassify finding a real neighboring snow block or on its separate ghost-layer renderer. The overlay respects BetterGrassify's Better Grass, Better Snow, grass-block, snowy-grass and `snow`-layer settings. Ecliptic Seasons MultiMod Patch 0.32.2 is optional.
 - **Swivel + Spatial GUI** — hides the Orbit Camera crosshair in 3D interfaces.
@@ -123,7 +123,7 @@ MIT.
 
 ## Интеграции
 
-- **FAUNA Engine / Book of Dragons + EMF + Player Extension X** — продолжает обновлять отдельную модель `player_face.jpm` при езде игрока на драконе. Обход паузы FAUNA действует только на модель лица; штатная пауза анимаций тела и конечностей сохраняется.
+- **FAUNA Engine / Book of Dragons + EMF + Player Extension X** — при езде на драконе обходится только условие паузы FAUNA для локального игрока. После обработки CEM восстанавливаются трансформации шести основных частей игрока, поэтому дочерние части `player_face.jpm` (глаза, зрачки, веки и моргание) продолжают анимироваться без перезаписи позы всадника. Все остальные условия паузы EMF сохраняются.
 
 - **BetterGrassify Reforged 1.8.8 + Ecliptic Seasons 0.15.6.2** — когда Ecliptic отрисовывает сезонный снег на дёрне, Mod Compat считывает настройки BetterGrassify и получает текстуру бокового снега через собственный `SpriteCalculator` мода. Эта текстура добавляется отдельными боковыми полигонами поверх модели Ecliptic; исходные грани Ecliptic и верхний снег остаются на месте. Решение не зависит от поиска реального соседнего снежного блока и отдельного рендерера ghost layer BetterGrassify. Наложение учитывает настройки Better Grass, Better Snow, дёрна, снежных блоков и включённый слой `snow`. Ecliptic Seasons MultiMod Patch 0.32.2 остаётся необязательным.
 - **Swivel + Spatial GUI** — скрывает прицел Orbit Camera в 3D-интерфейсах.
