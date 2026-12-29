@@ -1,141 +1,67 @@
 package ru.heeyyooy.modcompat.compat.emf;
 
 import com.mojang.logging.LogUtils;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.world.entity.Entity;
-import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
 import ru.heeyyooy.modcompat.compat.DragonFlightState;
 
-import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Keeps FAUNA's mounted PlayerModel pose while allowing EMF CEM child-part animations
- * (including Player Extension X's player_face.jpm) to continue running.
+ * Preserves FAUNA's mounted PlayerModel pose around EMF's CEM animation pass.
  *
- * FAUNA writes the rider pose during PlayerModel.setupAnim. EMF evaluates the resource-pack
- * animation later, while rendering the model, and can overwrite the same vanilla body parts.
- * The EMF animation hook snapshots only the vanilla PlayerModel parts before CEM evaluation,
- * then restores those transforms after it. Custom child parts such as pupils and eyelids are
- * not part of EMF's vanilla-parts map, so their expressions, eye tracking and blinks remain active.
+ * FAUNA applies the rider pose during PlayerModel.setupAnim. EMF evaluates the resource-pack
+ * animation later, while rendering the model, and can overwrite those same vanilla parts.
+ * We snapshot and restore only EMF's vanilla-player-part map. Custom child parts such as
+ * Player Extension X's player_face.jpm eyes, pupils and eyelids are not in that map, so their
+ * own expressions, eye tracking and blinks continue to animate normally.
  *
- * This bridge uses reflection because EMF and FAUNA are optional runtime dependencies.
+ * EMF is an optional dependency; access to its current render state and model root is reflective.
  */
 public final class PlayerExtensionFaunaPoseBridge {
     private static final Logger LOGGER = LogUtils.getLogger();
+    private static final String EMF_STATE_CLASS =
+            "traben.entity_model_features.models.animation.state.EMFState";
+
+    private static final Set<String> REQUIRED_PLAYER_PARTS = Set.of(
+            "head", "body", "right_arm", "left_arm", "right_leg", "left_leg"
+    );
+
     private static final ThreadLocal<Deque<PoseFrame>> POSE_FRAMES =
             ThreadLocal.withInitial(ArrayDeque::new);
 
-    private static volatile boolean registrationAttempted;
-    private static volatile boolean registrationWarningLogged;
+    private static volatile boolean warningLogged;
 
     private PlayerExtensionFaunaPoseBridge() {
     }
 
-    /** Registers the optional EMF hook when both EMF and FAUNA are installed. */
-    public static void register() {
-        if (registrationAttempted) {
-            return;
-        }
-        registrationAttempted = true;
-
-        if (!ModList.get().isLoaded("entity_model_features")
-                || !ModList.get().isLoaded("faunaengine")
-                || !ModList.get().isLoaded("bookofdragons")) {
-            return;
-        }
-
-        try {
-            ClassLoader loader = PlayerExtensionFaunaPoseBridge.class.getClassLoader();
-            Class<?> api = Class.forName(
-                    "traben.entity_model_features.EMFAnimationApi",
-                    false,
-                    loader
-            );
-            Class<?> hookType = Class.forName(
-                    "traben.entity_model_features.EMFAnimationApi$EMFAnimationHook",
-                    false,
-                    loader
-            );
-
-            Object hook = Proxy.newProxyInstance(
-                    hookType.getClassLoader(),
-                    new Class<?>[]{hookType},
-                    new AnimationHook()
-            );
-
-            Method registerHook = api.getMethod("registerAnimationHook", hookType);
-            Object accepted = registerHook.invoke(null, hook);
-            if (Boolean.TRUE.equals(accepted)) {
-                LOGGER.info(
-                        "[Mod Compat] Registered EMF / FAUNA rider-pose bridge. "
-                                + "Mounted vanilla body transforms are preserved while CEM face parts keep animating."
-                );
-            } else {
-                warnRegistration("EMF did not accept the FAUNA rider-pose animation hook.", null);
-            }
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError exception) {
-            warnRegistration(
-                    "Could not register the EMF / FAUNA rider-pose bridge; default animation behavior is retained.",
-                    exception
-            );
-        }
-    }
-
-    private static final class AnimationHook implements InvocationHandler {
-        @Override
-        public Object invoke(Object proxy, Method method, Object[] args) {
-            return switch (method.getName()) {
-                case "onAnimationStart" -> {
-                    beginFrame(args == null || args.length == 0 ? null : args[0]);
-                    yield Boolean.TRUE;
-                }
-                case "onAnimationEnd" -> {
-                    endFrame();
-                    yield null;
-                }
-                case "onBipedPoseCopyStart" -> Boolean.TRUE;
-                case "onBipedPoseCopyEnd" -> null;
-                case "toString" -> "ModCompatPlayerExtensionFaunaPoseHook";
-                case "hashCode" -> System.identityHashCode(proxy);
-                case "equals" -> proxy == (args == null || args.length == 0 ? null : args[0]);
-                default -> null;
-            };
-        }
-    }
-
-    private static void beginFrame(Object context) {
+    /** Called immediately before EMF evaluates the current model's CEM expressions. */
+    public static void captureVanillaPlayerPose(Object emfModelRoot) {
         PoseFrame frame = new PoseFrame();
         POSE_FRAMES.get().push(frame);
 
         try {
-            if (context == null || !DragonFlightState.isRidingBookOfDragonsDragon()) {
+            if (emfModelRoot == null || !DragonFlightState.isRidingBookOfDragonsDragon()) {
                 return;
             }
 
-            Object state = invokeNoArgs(context, "activeState");
+            Object state = currentEmfState(emfModelRoot);
             if (state == null
                     || !Boolean.TRUE.equals(invokeNoArgs(state, "isClientPlayer"))
                     || Boolean.TRUE.equals(invokeNoArgs(state, "isFirstPersonHand"))) {
                 return;
             }
 
-            Object root = invokeNoArgs(context, "animatingModelRoot");
-            if (root == null) {
-                return;
-            }
-
-            Object partsObject = invokeNoArgs(root, "getAllVanillaPartsByNameEMF");
-            if (!(partsObject instanceof Map<?, ?> parts) || parts.size() < 6) {
+            Object partsObject = invokeNoArgs(emfModelRoot, "getAllVanillaPartsByNameEMF");
+            if (!(partsObject instanceof Map<?, ?> parts)
+                    || !parts.keySet().containsAll(REQUIRED_PLAYER_PARTS)) {
                 return;
             }
 
@@ -146,24 +72,20 @@ public final class PlayerExtensionFaunaPoseBridge {
                 }
             }
 
-            // A PlayerModel root must contain the six humanoid base parts. If the model map
-            // was not the expected player model, leave it untouched rather than restoring
-            // a partial pose on an unrelated entity model.
-            if (frame.parts.size() < 6) {
+            if (frame.parts.size() < REQUIRED_PLAYER_PARTS.size()) {
                 frame.parts.clear();
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError exception) {
             frame.parts.clear();
-            warnRegistration(
-                    "Could not snapshot the vanilla player parts before EMF animation; leaving that render pass unchanged.",
-                    exception
-            );
+            warn("Could not snapshot the vanilla player pose before EMF animation; this render pass will retain its default behavior.", exception);
         }
     }
 
-    private static void endFrame() {
+    /** Called after EMF has completed its CEM expressions for the current model root. */
+    public static void restoreVanillaPlayerPose() {
         Deque<PoseFrame> frames = POSE_FRAMES.get();
         if (frames.isEmpty()) {
+            POSE_FRAMES.remove();
             return;
         }
 
@@ -173,10 +95,7 @@ public final class PlayerExtensionFaunaPoseBridge {
                 part.restore();
             }
         } catch (RuntimeException | LinkageError exception) {
-            warnRegistration(
-                    "Could not restore FAUNA's mounted player pose after EMF animation.",
-                    exception
-            );
+            warn("Could not restore FAUNA's mounted player pose after EMF animation.", exception);
         } finally {
             if (frames.isEmpty()) {
                 POSE_FRAMES.remove();
@@ -184,21 +103,23 @@ public final class PlayerExtensionFaunaPoseBridge {
         }
     }
 
-    private static Object invokeNoArgs(Object target, String methodName) throws ReflectiveOperationException {
-        Method method = target.getClass().getMethod(methodName);
-        return method.invoke(target);
+    private static Object currentEmfState(Object emfModelRoot) throws ReflectiveOperationException {
+        ClassLoader loader = emfModelRoot.getClass().getClassLoader();
+        Class<?> stateClass = Class.forName(EMF_STATE_CLASS, false, loader);
+        Method stateMethod = stateClass.getMethod("state");
+        return stateMethod.invoke(null);
     }
 
-    private static void warnRegistration(String message, Throwable exception) {
-        if (registrationWarningLogged) {
+    private static Object invokeNoArgs(Object target, String methodName) throws ReflectiveOperationException {
+        return target.getClass().getMethod(methodName).invoke(target);
+    }
+
+    private static void warn(String message, Throwable exception) {
+        if (warningLogged) {
             return;
         }
-        registrationWarningLogged = true;
-        if (exception == null) {
-            LOGGER.warn("[Mod Compat] {}", message);
-        } else {
-            LOGGER.warn("[Mod Compat] {}", message, exception);
-        }
+        warningLogged = true;
+        LOGGER.warn("[Mod Compat] {}", message, exception);
     }
 
     private static final class PoseFrame {
