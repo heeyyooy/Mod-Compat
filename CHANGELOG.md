@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Fix Player Extension X eye animations while riding Book of Dragons dragons. Ignore only FAUNA Engine's `ForeignModels` pause predicate for the local player, preserve all vanilla player-part transforms around the CEM pass, and leave all other EMF pause conditions active. The attached `player_face.jpm` child parts can therefore update pupil tracking, blinks and eyelids without overwriting FAUNA's rider pose.
+- Fix Player Extension X eye animations while riding Book of Dragons dragons. Ignore only FAUNA Engine's `ForeignModels` pause predicate for the local player, preserve all vanilla player-part transforms around the CEM pass, and leave all other EMF pause conditions active. Exclude Book of Dragons riders from Forcemaster's EMF player-part reset so it cannot replace FAUNA's rider pose before the CEM pass. The attached `player_face.jpm` child parts can therefore update pupil tracking, blinks and eyelids without overwriting FAUNA's rider pose.
 
 - Fix the BetterGrassify Reforged 1.8.8 + Ecliptic Seasons 0.15.6.2 grass-block snow conflict. Read BetterGrassify's real configuration and use its own `SpriteCalculator` to obtain the vanilla snow-layer top sprite used by Better Snow. Add UV-remapped copies of Ecliptic's horizontal snowy-grass faces, retextured with that sprite and offset outward by 1/128 block. The original Ecliptic side faces and top snow remain intact underneath; the compatibility no longer depends on BetterGrassify's real-neighbor ghost-layer predicate. No block states are changed.
 
