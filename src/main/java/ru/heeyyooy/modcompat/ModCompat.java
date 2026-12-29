@@ -14,6 +14,7 @@ import ru.heeyyooy.modcompat.compat.InteracticPickupInputBridge;
 import ru.heeyyooy.modcompat.compat.MountedCombatStatePayload;
 import ru.heeyyooy.modcompat.compat.PunchyPickupBridge;
 import ru.heeyyooy.modcompat.compat.RpgSeriesEmfAnimationCompat;
+import ru.heeyyooy.modcompat.compat.emf.PlayerExtensionFaunaPoseBridge;
 import ru.heeyyooy.modcompat.compat.SwivelAimBridge;
 
 @Mod(value = ModCompat.MOD_ID, dist = Dist.CLIENT)
@@ -34,6 +35,7 @@ public final class ModCompat {
         PunchyPickupBridge.register();
         modEventBus.addListener(MountedCombatStatePayload::register);
         RpgSeriesEmfAnimationCompat.register();
+        PlayerExtensionFaunaPoseBridge.register();
 
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Pre event) -> {
             SwivelAimBridge.captureMountedCombatInput();
