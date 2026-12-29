@@ -20,7 +20,7 @@
     "PlayerAnimatorZeroLengthFadeMixin",
     "BurstcrackAnimationRegistryMixin",
     "EMFPlayerModelResetMixin",
-    "EMFEyeAnimationWhileMountedMixin",
+    "EMFFaunaPlayerPauseConditionMixin",
     "SwivelAimLockMixin",
     "SwivelServerboundMovementPacketAccessor",
     "SwivelConnectionMovementMixin",
