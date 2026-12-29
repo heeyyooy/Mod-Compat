@@ -200,14 +200,19 @@ public final class PlayerExtensionFaunaPoseBridge {
                 return;
             }
 
+            ModelPart[] emfPlayerParts = new ModelPart[PLAYER_PART_NAMES.length];
             for (int i = 0; i < PLAYER_PART_NAMES.length; i++) {
                 Object targetObject = emfParts.get(PLAYER_PART_NAMES[i]);
                 if (!(targetObject instanceof ModelPart target) || liveParts[i] == null) {
-                    frame.parts.clear();
                     return;
                 }
+                emfPlayerParts[i] = target;
+            }
 
-                PartPoseSnapshot snapshot = new PartPoseSnapshot(target, liveParts[i]);
+            // Validate all six targets before touching any of them so a partial map
+            // cannot leave a half-applied rider pose behind.
+            for (int i = 0; i < PLAYER_PART_NAMES.length; i++) {
+                PartPoseSnapshot snapshot = new PartPoseSnapshot(emfPlayerParts[i], liveParts[i]);
                 frame.parts.add(snapshot);
                 snapshot.applyRiderPoseToEmfPart();
             }
@@ -217,6 +222,13 @@ public final class PlayerExtensionFaunaPoseBridge {
                 LOGGER.info("[Mod Compat] Copied FAUNA's live PlayerModel pose into EMF's six CEM humanoid parts; face child animations remain active.");
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError exception) {
+            for (PartPoseSnapshot part : frame.parts) {
+                try {
+                    part.applyRiderPoseToEmfPart();
+                } catch (RuntimeException | LinkageError ignored) {
+                    // Best-effort rollback for the unlikely case a part setter failed.
+                }
+            }
             frame.parts.clear();
             warnPose("Could not copy FAUNA's live PlayerModel transforms to EMF's CEM model.", exception);
         }
