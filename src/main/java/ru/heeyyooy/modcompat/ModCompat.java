@@ -9,7 +9,9 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
+import ru.heeyyooy.modcompat.compat.AfkFishingCinematicState;
 import ru.heeyyooy.modcompat.compat.DragonFlightState;
+import ru.heeyyooy.modcompat.compat.InteracticAutoPickupSceneCompat;
 import ru.heeyyooy.modcompat.compat.InteracticPickupInputBridge;
 import ru.heeyyooy.modcompat.compat.MountedCombatStatePayload;
 import ru.heeyyooy.modcompat.compat.PunchyPickupBridge;
@@ -42,6 +44,7 @@ public final class ModCompat {
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> {
             DragonFlightState.isRidingDragon();
             InteracticPickupInputBridge.tick(Minecraft.getInstance());
+            InteracticAutoPickupSceneCompat.tick(AfkFishingCinematicState.isActive());
         });
     }
 }
