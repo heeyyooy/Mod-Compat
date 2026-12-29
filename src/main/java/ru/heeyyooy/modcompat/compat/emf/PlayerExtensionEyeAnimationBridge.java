@@ -34,7 +34,144 @@ public final class PlayerExtensionEyeAnimationBridge {
     private static volatile Field animationKeyField;
     private static volatile boolean reflectionWarningLogged;
 
+    private static volatile Method currentEmfStateMethod;
+    private static volatile Field modelNameField;
+    private static volatile Method modelFileNameMethod;
+    private static volatile Method renderStateUuidMethod;
+    private static volatile boolean mountedFaceLookupWarningLogged;
+
     private PlayerExtensionEyeAnimationBridge() {
+    }
+
+    /**
+     * FAUNA registers a global EMF pause condition while it applies a rider pose.
+     * EMF checks that condition before it executes an EMFModelPartRoot animation
+     * runnable, so the per-animation hook below is otherwise never reached.
+     *
+     * Only Player Extension X's separate player_face root is allowed to bypass that
+     * pause. The player's body, arms and legs retain FAUNA's normal pause behavior.
+     */
+    public static boolean shouldAnimateMountedPlayerFace(Object modelRoot) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (modelRoot == null
+                || minecraft.player == null
+                || !DragonFlightState.isRidingBookOfDragonsDragon()) {
+            return false;
+        }
+
+        try {
+            Field nameField = getModelNameField(modelRoot.getClass());
+            Object modelName = nameField.get(modelRoot);
+            if (modelName == null) {
+                return false;
+            }
+
+            String fileName = (String) getModelFileNameMethod(modelName.getClass()).invoke(modelName);
+            if (!isPlayerFaceModelName(fileName)) {
+                return false;
+            }
+
+            Object state = getCurrentEmfStateMethod(modelRoot.getClass().getClassLoader()).invoke(null);
+            if (state == null) {
+                return false;
+            }
+
+            Object uuid = getRenderStateUuidMethod(state.getClass()).invoke(state);
+            return uuid instanceof UUID entityId && entityId.equals(minecraft.player.getUUID());
+        } catch (InvocationTargetException exception) {
+            Throwable cause = exception.getCause();
+            warnMountedFaceLookup("Could not identify the mounted local player's Player Extension X face model; keeping EMF's normal pause behavior.", cause == null ? exception : cause);
+            return false;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError exception) {
+            warnMountedFaceLookup("Could not identify the mounted local player's Player Extension X face model; keeping EMF's normal pause behavior.", exception);
+            return false;
+        }
+    }
+
+    private static boolean isPlayerFaceModelName(String fileName) {
+        if (fileName == null) {
+            return false;
+        }
+
+        String normalized = fileName.replace('\\\\', '/');
+        int separator = normalized.lastIndexOf('/');
+        String leaf = separator >= 0 ? normalized.substring(separator + 1) : normalized;
+        return "player_face".equals(leaf) || "player_face.jpm".equals(leaf);
+    }
+
+    private static Field getModelNameField(Class<?> rootClass) throws ReflectiveOperationException {
+        Field cached = modelNameField;
+        if (cached != null && cached.getDeclaringClass().isAssignableFrom(rootClass)) {
+            return cached;
+        }
+
+        synchronized (PlayerExtensionEyeAnimationBridge.class) {
+            cached = modelNameField;
+            if (cached == null || !cached.getDeclaringClass().isAssignableFrom(rootClass)) {
+                cached = rootClass.getField("modelName");
+                modelNameField = cached;
+            }
+            return cached;
+        }
+    }
+
+    private static Method getModelFileNameMethod(Class<?> modelNameClass) throws ReflectiveOperationException {
+        Method cached = modelFileNameMethod;
+        if (cached != null && cached.getDeclaringClass().isAssignableFrom(modelNameClass)) {
+            return cached;
+        }
+
+        synchronized (PlayerExtensionEyeAnimationBridge.class) {
+            cached = modelFileNameMethod;
+            if (cached == null || !cached.getDeclaringClass().isAssignableFrom(modelNameClass)) {
+                cached = modelNameClass.getMethod("getfileName");
+                modelFileNameMethod = cached;
+            }
+            return cached;
+        }
+    }
+
+    private static Method getCurrentEmfStateMethod(ClassLoader loader) throws ReflectiveOperationException {
+        Method cached = currentEmfStateMethod;
+        if (cached != null) {
+            return cached;
+        }
+
+        synchronized (PlayerExtensionEyeAnimationBridge.class) {
+            if (currentEmfStateMethod == null) {
+                Class<?> stateClass = Class.forName(
+                        "traben.entity_model_features.models.animation.state.EMFState",
+                        false,
+                        loader
+                );
+                currentEmfStateMethod = stateClass.getMethod("state");
+            }
+            return currentEmfStateMethod;
+        }
+    }
+
+    private static Method getRenderStateUuidMethod(Class<?> renderStateClass) throws ReflectiveOperationException {
+        Method cached = renderStateUuidMethod;
+        if (cached != null && cached.getDeclaringClass().isAssignableFrom(renderStateClass)) {
+            return cached;
+        }
+
+        synchronized (PlayerExtensionEyeAnimationBridge.class) {
+            cached = renderStateUuidMethod;
+            if (cached == null || !cached.getDeclaringClass().isAssignableFrom(renderStateClass)) {
+                cached = renderStateClass.getMethod("uuid");
+                renderStateUuidMethod = cached;
+            }
+            return cached;
+        }
+    }
+
+    private static void warnMountedFaceLookup(String message, Throwable exception) {
+        if (mountedFaceLookupWarningLogged) {
+            return;
+        }
+        mountedFaceLookupWarningLogged = true;
+        LOGGER.warn("[Mod Compat] {}", message, exception);
     }
 
     /**
