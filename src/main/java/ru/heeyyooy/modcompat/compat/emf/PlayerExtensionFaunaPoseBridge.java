@@ -178,14 +178,15 @@ public final class PlayerExtensionFaunaPoseBridge {
             }
 
             Object state = invokeNoArgs(context, "activeState");
-            if (state == null
-                    || !Boolean.TRUE.equals(invokeNoArgs(state, "isClientPlayer"))
-                    || Boolean.TRUE.equals(invokeNoArgs(state, "isFirstPersonHand"))) {
+            if (state == null) {
                 return;
             }
 
+            // EMF 3.3.17's EMFEntityRenderState has no isClientPlayer() method.
+            // Identify the local player through the render state's UUID instead.
             Object uuid = invokeNoArgs(state, "uuid");
-            if (!(uuid instanceof UUID entityId) || !entityId.equals(minecraft.player.getUUID())) {
+            if (!(uuid instanceof UUID entityId) || !entityId.equals(minecraft.player.getUUID())
+                    || Boolean.TRUE.equals(invokeNoArgs(state, "isFirstPersonHand"))) {
                 return;
             }
 
