@@ -3,6 +3,7 @@ package ru.heeyyooy.modcompat.compat.emf;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
@@ -272,7 +273,7 @@ public final class PlayerExtensionFaunaPoseBridge {
 
     private static final class PartPoseSnapshot {
         private final ModelPart part;
-        private final ModelPart.Pose pose;
+        private final PartPose pose;
         private final boolean visible;
         private final boolean skipDraw;
 
