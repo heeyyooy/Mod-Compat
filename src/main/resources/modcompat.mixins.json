@@ -21,6 +21,7 @@
     "BurstcrackAnimationRegistryMixin",
     "EMFPlayerModelResetMixin",
     "EMFFaunaPlayerPauseConditionMixin",
+    "EMFFaunaPlayerPoseMixin",
     "SwivelAimLockMixin",
     "SwivelServerboundMovementPacketAccessor",
     "SwivelConnectionMovementMixin",
