@@ -92,7 +92,7 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 - Framework: 0.13.11 (NeoForge; present in the tested Hands-On setup)
 - Hands-On Furniture: 1.4.0 (NeoForge)
 - Hands-On Delight: 1.10.0 (NeoForge)
-- Entity Model Features (EMF): 3.3.12 (NeoForge 1.21.1; must expose `EMFAnimationApi.pauseAllCustomAnimationsForEntity` and `resumeAllCustomAnimationsForEntity`)
+- Entity Model Features (EMF): 3.3.17 (NeoForge 1.21.1; must expose `EMFAnimationApi.pauseAllCustomAnimationsForEntity` and `resumeAllCustomAnimationsForEntity`)
 - Entity Texture Features (ETF): 7.2.7 (NeoForge 1.21.1; present in the tested EMF setup)
 
 ## Installation
@@ -206,7 +206,7 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 - Framework: 0.13.11 (NeoForge; используется в проверенной сборке Hands-On)
 - Hands-On Furniture: 1.4.0 (NeoForge)
 - Hands-On Delight: 1.10.0 (NeoForge)
-- Entity Model Features (EMF): 3.3.12 (NeoForge 1.21.1; необходимы методы API `EMFAnimationApi.pauseAllCustomAnimationsForEntity` и `resumeAllCustomAnimationsForEntity`)
+- Entity Model Features (EMF): 3.3.17 (NeoForge 1.21.1; необходимы методы API `EMFAnimationApi.pauseAllCustomAnimationsForEntity` и `resumeAllCustomAnimationsForEntity`)
 - Entity Texture Features (ETF): 7.2.7 (NeoForge 1.21.1; установлен в проверенной сборке с EMF)
 
 ## Установка
