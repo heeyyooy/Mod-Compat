@@ -93,7 +93,7 @@ public final class PlayerExtensionEyeAnimationBridge {
             return false;
         }
 
-        String normalized = fileName.replace('\\\\', '/');
+        String normalized = fileName.replace('\\', '/');
         int separator = normalized.lastIndexOf('/');
         String leaf = separator >= 0 ? normalized.substring(separator + 1) : normalized;
         return "player_face".equals(leaf) || "player_face.jpm".equals(leaf);
