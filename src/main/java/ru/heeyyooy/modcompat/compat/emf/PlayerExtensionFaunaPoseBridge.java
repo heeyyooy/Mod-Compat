@@ -157,7 +157,7 @@ public final class PlayerExtensionFaunaPoseBridge {
 
             List<PartPoseSnapshot> resolved = new ArrayList<>(PART_BINDINGS.length);
             for (PartBinding binding : PART_BINDINGS) {
-                ModelPart source = (ModelPart) access.partFields.get(binding.sourceField);
+                ModelPart source = (ModelPart) access.partFields.get(binding.sourceField).get(liveModel);
                 ModelPart target = findTargetPart(emfParts, binding.emfNames);
 
                 if (source == null || target == null) {
