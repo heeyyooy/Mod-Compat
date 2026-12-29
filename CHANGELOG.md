@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep Player Extension X's separate `player_face.jpm` animation root running while the local player rides a Book of Dragons dragon. Bypass FAUNA's rider-pose EMF pause only for that face root, leaving body and limb pause behavior unchanged so eye tracking, pupil movement and blinking continue.
+
 - Fix the BetterGrassify Reforged 1.8.8 + Ecliptic Seasons 0.15.6.2 grass-block snow conflict. Read BetterGrassify's real configuration and use its own `SpriteCalculator` to obtain the vanilla snow-layer top sprite used by Better Snow. Add UV-remapped copies of Ecliptic's horizontal snowy-grass faces, retextured with that sprite and offset outward by 1/128 block. The original Ecliptic side faces and top snow remain intact underneath; the compatibility no longer depends on BetterGrassify's real-neighbor ghost-layer predicate. No block states are changed.
 
 - Coordinate Spell Engine's `RELEASE` PlayerAnimator layer with EMF through EMF's pause-condition API. Pause a player's CEM animation only while a release/weapon-skill animation is active (including RPG Series Swift Strikes and Cleave), then resume automatically after the animation blend-out. EMF, ETF and Spell Engine remain optional.
