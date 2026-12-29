@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.heeyyooy.modcompat.compat.emf.EMFPlayerModelResetAccess;
+import ru.heeyyooy.modcompat.compat.DragonFlightState;
 
 /**
  * For Forcemaster, restore EMF's vanilla player-part transforms around the
@@ -19,7 +20,8 @@ import ru.heeyyooy.modcompat.compat.emf.EMFPlayerModelResetAccess;
 public interface EMFPlayerModelResetMixin {
     @Inject(method = "activate(Z)V", at = @At("TAIL"), remap = false, require = 0)
     default void modcompat$resetPlayerCemPartsBeforePackAnimation(boolean inMount, CallbackInfo ci) {
-        if (!inMount || !ModList.get().isLoaded("forcemaster_rpg")) {
+        if (!inMount || !ModList.get().isLoaded("forcemaster_rpg")
+                || DragonFlightState.isRidingBookOfDragonsDragon()) {
             return;
         }
 
@@ -28,7 +30,8 @@ public interface EMFPlayerModelResetMixin {
 
     @Inject(method = "deactivate(Z)V", at = @At("TAIL"), remap = false, require = 0)
     default void modcompat$restorePlayerCemPartsAfterPackAnimation(boolean inMount, CallbackInfo ci) {
-        if (!ModList.get().isLoaded("forcemaster_rpg")) {
+        if (!ModList.get().isLoaded("forcemaster_rpg")
+                || DragonFlightState.isRidingBookOfDragonsDragon()) {
             return;
         }
 
