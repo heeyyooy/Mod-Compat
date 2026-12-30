@@ -8,6 +8,7 @@
     "DynamicSurroundingsSeasonManagerMixin",
     "ZetaTrackedSpawnConfigCategoryMixin",
     "EMFSodiumVertexWriterPushMixin",
+    "IntegratedApiMapIconNormalizationMixin",
     "DiegesisBodyAnimatorMixin",
     "DiegesisOtherAnimationsMixin",
     "InteracticPickupActionMixin",

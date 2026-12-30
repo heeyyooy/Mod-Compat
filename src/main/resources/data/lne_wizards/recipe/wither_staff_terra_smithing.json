@@ -1,0 +1,34 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "lne_wizards"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "loot_n_explore"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "spell_engine"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "elemental_wizards_rpg"
+    }
+  ],
+  "type": "minecraft:smithing_transform",
+  "addition": {
+    "item": "loot_n_explore:wither_spine"
+  },
+  "base": {
+    "item": "elemental_wizards_rpg:staff_netherite_terra"
+  },
+  "result": {
+    "count": 1,
+    "id": "lne_wizards:wither_staff_terra"
+  },
+  "template": {
+    "item": "loot_n_explore:wither_upgrade_smithing_template"
+  }
+}

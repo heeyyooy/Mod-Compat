@@ -19,6 +19,8 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 - **Luki's Crazy Chambers 1.0.3 + Lithostitched 1.8.1** — restores the missing `melee_spawner` and `spawner/breeze_spawner` pools and provides an empty `minecraft:south` pool for the mod's non-connecting vault jigsaws. Existing chamber and spawner templates are retained.
 - **Quark 4.1-491 + Zeta 1.1-41** — normalizes Zeta's tracked spawn category to each entity type's registered category. This fixes Quark's Stoneling, Toretoise and Foxhound being added to biome spawn lists as monsters even though they are registered as creatures.
 - **EMF 3.3.17 + Sodium 0.8.15** — fixes EMF's Sodium vertex-writer fallback lookup to use Sodium's `sodium$push` method when the newer API exposes `tryOf` together with the namespaced writer method.
+- **LNE Wizards 1.3.1 + Loot & Explore + Elemental Wizards** — repairs the three optional smithing-upgrade recipes for the Terra, Aqua and Wind staves. NeoForge now evaluates the intended mod-loaded conditions before resolving the optional items, so recipes work when all required mods are present and are silently skipped otherwise.
+- **Integrated API 1.9.1** — normalizes legacy uppercase map-icon IDs such as `BANNER_YELLOW` to lowercase registry IDs such as `banner_yellow` before the villager and wandering-trader map registries are queried.
 - **Sable 2.0.6** — hides the `Sub-Level Settings...` button from the vanilla Options screen without disabling Sable or its sub-level functionality.
 - **Diegesis + Deck the Fir + Hands-On + EMF** — keeps EMF player models and textures while coordinating per-player CEM animations with active Diegesis body poses.
 
@@ -106,11 +108,15 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 - Quark: 4.1-491 (необязательный; через Zeta)
 - Zeta: 1.1-41 (необязательный)
 - Sodium: 0.8.15 (необязательный)
+- LNE Wizards: 1.3.1 (необязательный)
+- Integrated API: 1.9.1 (необязательный)
 - Luki's Crazy Chambers: 1.0.3 (optional)
 - Lithostitched: 1.8.1 (optional)
 - Quark: 4.1-491 (optional; via Zeta)
 - Zeta: 1.1-41 (optional)
 - Sodium: 0.8.15 (optional)
+- LNE Wizards: 1.3.1 (optional)
+- Integrated API: 1.9.1 (optional)
 - Sable: 2.0.6 (NeoForge)
 - Diegesis: 1.0.0-beta.27 (NeoForge)
 - Deck the Fir: 1.0.0 (NeoForge)
@@ -162,6 +168,8 @@ MIT.
 - **Luki's Crazy Chambers 1.0.3 + Lithostitched 1.8.1** — восстанавливает отсутствующие пулы `melee_spawner` и `spawner/breeze_spawner`, а также добавляет пустой `minecraft:south` для заглушек хранилищ, которые не должны продолжать генерацию. Существующие шаблоны камер и спавнеров сохраняются.
 - **Quark 4.1-491 + Zeta 1.1-41** — приводит категорию спавна в записях Zeta к реальной категории регистрации сущности. Исправляет появление Stoneling, Toretoise и Foxhound в списке монстров, хотя сами сущности зарегистрированы как существа.
 - **EMF 3.3.17 + Sodium 0.8.15** — исправляет поиск метода Sodium Vertex Writer в EMF: для нового API используется `sodium$push` вместе с `tryOf`.
+- **LNE Wizards 1.3.1 + Loot & Explore + Elemental Wizards** — исправляет три условных рецепта улучшения посохов Terra, Aqua и Wind. NeoForge сначала проверяет наличие всех нужных модов и только потом загружает рецепты с их предметами; если зависимостей нет, рецепты пропускаются без ошибок.
+- **Integrated API 1.9.1** — нормализует старые названия маркеров карты в верхнем регистре, например `BANNER_YELLOW`, в правильные идентификаторы реестра `banner_yellow` до поиска типа маркера.
 - **Sable 2.0.6** — скрывает кнопку `Sub-Level Settings...` в главном меню настроек, не отключая Sable и функциональность подуровней.
 - **Diegesis + Deck the Fir + Hands-On + EMF** — сохраняет модели и текстуры игроков EMF и синхронизирует CEM-анимации с активными позами тела Diegesis.
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Repair LNE Wizards' Terra, Aqua and Wind smithing-upgrade recipes. Replace the malformed `neoforge:and.conditions` field with the documented top-level `neoforge:conditions` list; keep the original ingredients/results and require LNE Wizards, Loot & Explore, Spell Engine and Elemental Wizards before resolving the optional item IDs.
+- Normalize Integrated API 1.9.1's legacy uppercase `mapIcon` values with `Locale.ROOT` before `ResourceLocation.tryParse` in both villager and wandering-trader map registration paths. This maps values such as `BANNER_YELLOW` to the registered lowercase ID `banner_yellow`.
+
 - Fix Luki's Crazy Chambers 1.0.3 + Lithostitched 1.8.1 worldgen references: add the missing root `melee_spawner` pool, a dedicated Breeze spawner pool, and an empty `minecraft:south` pool for non-connecting vault jigsaws whose name/target are both `minecraft:empty`.
 - Normalize Zeta `TrackedSpawnConfig.classification` to `EntityType.getCategory()` after construction. This corrects Quark 4.1-491 Stoneling, Toretoise and Foxhound registrations that were added to biome spawn lists as MONSTER despite being registered as CREATURE.
 - Fix EMF 3.3.17's Sodium 0.8.15 vertex-writer fallback: when `tryOf` exists with `sodium$push`, redirect the legacy fallback lookup from `push` to the namespaced Sodium method. Other Sodium APIs are left unchanged.
