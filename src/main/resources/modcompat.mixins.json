@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "DynamicSurroundingsSoundButtonsMixin",
+    "DynamicSurroundingsSereneSeasonsPrecipitationMixin",
     "DiegesisBodyAnimatorMixin",
     "DiegesisOtherAnimationsMixin",
     "InteracticPickupActionMixin",
