@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Prevents Sable 2.0.6 from adding its Sub-Level Settings button to the Options screen.
+ * Prevents Sable from adding its Sub-Level Settings button to the Options screen.
  * Sable identifies this button with the translation key "options.sable_menu".
  */
 @Mixin(LinearLayout.class)
