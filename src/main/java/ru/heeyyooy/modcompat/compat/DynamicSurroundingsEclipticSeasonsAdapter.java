@@ -87,7 +87,9 @@ public final class DynamicSurroundingsEclipticSeasonsAdapter {
     }
 
     private static final class Handler implements InvocationHandler {
-        private final Object api;
+        private final Class<?> apiClass;
+        private final Method getApiInstance;
+        private volatile Object api;
         private final Method getSeason;
         private final Method getSubSeason;
         private final Method isSeasonEnabled;
@@ -98,8 +100,8 @@ public final class DynamicSurroundingsEclipticSeasonsAdapter {
         private final Method getTemperatureFloat;
 
         private Handler(ClassLoader eclipticClassLoader) throws ReflectiveOperationException {
-            Class<?> apiClass = Class.forName(ECLIPTIC_API, true, eclipticClassLoader);
-            this.api = apiClass.getMethod("getInstance").invoke(null);
+            this.apiClass = Class.forName(ECLIPTIC_API, false, eclipticClassLoader);
+            this.getApiInstance = apiClass.getMethod("getInstance");
             this.getSeason = apiClass.getMethod("getSeason", Level.class);
             this.getSubSeason = apiClass.getMethod("getSubSeason", Level.class);
             this.isSeasonEnabled = apiClass.getMethod("isSeasonEnabled", Level.class);
@@ -108,7 +110,7 @@ public final class DynamicSurroundingsEclipticSeasonsAdapter {
             this.isRainAt = apiClass.getMethod("isRainAt", Level.class, BlockPos.class);
             this.isSnowAt = apiClass.getMethod("isSnowAt", Level.class, BlockPos.class);
 
-            Class<?> utilClass = Class.forName(ECLIPTIC_UTIL, true, eclipticClassLoader);
+            Class<?> utilClass = Class.forName(ECLIPTIC_UTIL, false, eclipticClassLoader);
             this.getTemperatureFloat = utilClass.getMethod(
                     "getTemperatureFloat", Level.class, Biome.class, BlockPos.class);
         }
@@ -309,7 +311,25 @@ public final class DynamicSurroundingsEclipticSeasonsAdapter {
 
         private Object invokeApi(Method method, Object... arguments) throws Throwable {
             try {
-                return method.invoke(api, arguments);
+                return method.invoke(apiInstance(), arguments);
+            } catch (InvocationTargetException exception) {
+                throw exception.getCause();
+            }
+        }
+
+        private Object apiInstance() throws Throwable {
+            Object current = api;
+            if (current != null) {
+                return current;
+            }
+
+            try {
+                Object initialized = getApiInstance.invoke(null);
+                if (initialized == null) {
+                    throw new IllegalStateException("Ecliptic Seasons API is not initialized yet");
+                }
+                api = initialized;
+                return initialized;
             } catch (InvocationTargetException exception) {
                 throw exception.getCause();
             }
