@@ -16,9 +16,9 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 - **Interactic Renewed 0.2.3 + Punchy! 3.2b** — plays Punchy's first-person main-hand interaction animation only when the local player presses RMB while aiming at a dropped item. Automatic pickups do not trigger the animation. One pickup press is consumed until the physical button is released, but a quick release and second click is treated as a new action. For food and drinks, Mod Compat plays the built-in `interact` clip as a non-protected action and cancels only the matching Punchy use moment for the pickup click. The clip therefore cannot hold back the next eating/drinking action; the following RMB click can start eating immediately.
 - **Veil 4.3.2 + Spatial GUI** — guards against unmatched OpenGL debug-group pops during 3D screen rendering.
 - **Dynamic Surroundings 0.4.9 + Ecliptic Seasons 0.15.6.2** — installs an `ISeasonalInformation` provider backed by Ecliptic Seasons' public API. Dynamic Surroundings receives the current season and solar-term phase, localized season label, position-dependent seasonal temperature, seasonal precipitation type, active local rain/snow and precipitation height. The original Dynamic Surroundings provider is preserved when Ecliptic Seasons is absent. Also hides the `Configure Sounds` and `Attributions` buttons without disabling Dynamic Surroundings' sound features.
-- **Luki's Crazy Chambers 1.0.3 + Lithostitched 1.8.1** — restores the missing `melee_spawner` and `spawner/breeze_spawner` pools and provides an empty `minecraft:south` pool for the mod's non-connecting vault jigsaws. Existing chamber and spawner templates are retained.
+- **Luki's Crazy Chambers 1.0.3 + Lithostitched 1.8.1** — restores the missing `melee_spawner` and `spawner/breeze_spawner` pools and gives `minecraft:south` a weighted `minecraft:empty_pool_element`. The pool is now a valid non-empty pool while its vault jigsaws still place no extra room. Existing chamber and spawner templates are retained.
 - **Quark 4.1-491 + Zeta 1.1-41** — normalizes Zeta's tracked spawn category to each entity type's registered category. This fixes Quark's Stoneling, Toretoise and Foxhound being added to biome spawn lists as monsters even though they are registered as creatures.
-- **EMF 3.3.17 + Sodium 0.8.15** — fixes EMF's Sodium vertex-writer fallback lookup to use Sodium's `sodium$push` method when the newer API exposes `tryOf` together with the namespaced writer method.
+- **EMF 3.3.17 + Sodium 0.8.15** — corrects EMF's reflective `tryOf` signature to Sodium's actual `VertexBufferWriter` return type and redirects the fallback writer lookup to `sodium$push`, enabling the Sodium vertex-writer bridge without adding static state to EMF's target class.
 - **LNE Wizards 1.3.1 + Loot & Explore + Elemental Wizards** — repairs the three optional smithing-upgrade recipes for the Terra, Aqua and Wind staves. NeoForge now evaluates the intended mod-loaded conditions before resolving the optional items, so recipes work when all required mods are present and are silently skipped otherwise.
 - **Integrated API 1.9.1** — normalizes legacy uppercase map-icon IDs such as `BANNER_YELLOW` to lowercase registry IDs such as `banner_yellow` before the villager and wandering-trader map registries are queried.
 - **Sable 2.0.6** — hides the `Sub-Level Settings...` button from the vanilla Options screen without disabling Sable or its sub-level functionality.
@@ -81,11 +81,11 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 
 ## Data-pack and recipe compatibility
 
-- **Sable Physics Compat 1.3.0 + Sable 2.0.7** — repairs the optional bouncy-block tag, splits the Aeronautics floating-block compatibility list into the single-object JSON files required by Sable, and preserves all 13 original floating-block definitions.
+- **Sable Physics Compat 1.3.0 + Sable 2.0.7** — repairs the optional bouncy-block tag and preserves all 13 Aeronautics floating-block definitions. Unresolved block/tag selectors are skipped until their optional content is registered; definitions automatically apply when their blocks or tags are present.
 - **Copycats+ 3.0.11 + Sable** — maps the Catwalk item's physics compatibility entry to its actual backing block, `copycats:copycat_board`, which already has the intended mass and volume.
 - **Jaden's Nether Expansion 2.4.1** — disables only six obsolete recipe/advancement resources that reference unregistered item IDs. Other Nether Expansion recipes and content are unchanged.
 - **Ender's Delight 1.3.1** — disables the malformed legacy duplicate Chorus Pie slicing recipe; the valid `cutting/chorus_pie.json` recipe remains enabled.
-- **Luki's Crazy Chambers 1.0.3 + Lithostitched 1.8.1** — adds the two missing pool definitions referenced by existing jigsaws. Thirty-seven `minecraft:south` placeholders use an empty pool because their jigsaw names and targets are both `minecraft:empty`; they are not intended to attach another room.
+- **Luki's Crazy Chambers 1.0.3 + Lithostitched 1.8.1** — adds the two missing pool definitions referenced by existing jigsaws. Thirty-seven `minecraft:south` placeholders use a weighted `minecraft:empty_pool_element`, so the pool is valid and non-empty but still cannot attach another room because the jigsaw names and targets are both `minecraft:empty`.
 
 ## Supported versions
 
@@ -165,9 +165,9 @@ MIT.
 - **Interactic Renewed 0.2.3 + Punchy! 3.2b** — запускает анимацию взаимодействия основной рукой Punchy только при нажатии ПКМ, когда прицел наведён на выброшенный предмет. Автоматический подбор при ходьбе больше не запускает анимацию. Нажатие считается занятым до физического отпускания ПКМ, но быстрое отпускание и повторное нажатие считается новым действием. Для еды и напитков запускается встроенный клип Punchy `interact` без защиты от замены: соответствующее событие `use` отменяется только для нажатия подбора, а следующий клик может сразу запустить обычную анимацию поедания или питья.
 - **Veil 4.3.2 + Spatial GUI** — защищает стек OpenGL debug-групп от лишнего pop во время отрисовки 3D-интерфейса.
 - **Dynamic Surroundings 0.4.9 + Ecliptic Seasons 0.15.6.2** — подключает полноценный сезонный провайдер на базе публичного API Ecliptic Seasons: сезон и фазу, локализованное название, сезонную температуру в каждой позиции, тип осадков и активный дождь/снег. Без Ecliptic Seasons исходный выбор провайдера Dynamic Surroundings сохраняется. Также скрывает кнопки `Configure Sounds` и `Attributions`, не отключая звуковые функции.
-- **Luki's Crazy Chambers 1.0.3 + Lithostitched 1.8.1** — восстанавливает отсутствующие пулы `melee_spawner` и `spawner/breeze_spawner`, а также добавляет пустой `minecraft:south` для заглушек хранилищ, которые не должны продолжать генерацию. Существующие шаблоны камер и спавнеров сохраняются.
+- **Luki's Crazy Chambers 1.0.3 + Lithostitched 1.8.1** — восстанавливает отсутствующие пулы `melee_spawner` и `spawner/breeze_spawner`, а в `minecraft:south` добавляет взвешенный `minecraft:empty_pool_element`. Пул перестаёт быть пустым для Lithostitched, но заглушка по-прежнему не присоединяет новую комнату. Существующие шаблоны камер и спавнеров сохраняются.
 - **Quark 4.1-491 + Zeta 1.1-41** — приводит категорию спавна в записях Zeta к реальной категории регистрации сущности. Исправляет появление Stoneling, Toretoise и Foxhound в списке монстров, хотя сами сущности зарегистрированы как существа.
-- **EMF 3.3.17 + Sodium 0.8.15** — исправляет поиск метода Sodium Vertex Writer в EMF: для нового API используется `sodium$push` вместе с `tryOf`.
+- **EMF 3.3.17 + Sodium 0.8.15** — исправляет сигнатуру поиска `tryOf` с фактическим типом результата `VertexBufferWriter` и направляет резервный поиск метода записи в `sodium$push`. Благодаря этому мост Sodium Vertex Writer активируется без изменения классов Sodium.
 - **LNE Wizards 1.3.1 + Loot & Explore + Elemental Wizards** — исправляет три условных рецепта улучшения посохов Terra, Aqua и Wind. NeoForge сначала проверяет наличие всех нужных модов и только потом загружает рецепты с их предметами; если зависимостей нет, рецепты пропускаются без ошибок.
 - **Integrated API 1.9.1** — нормализует старые названия маркеров карты в верхнем регистре, например `BANNER_YELLOW`, в правильные идентификаторы реестра `banner_yellow` до поиска типа маркера.
 - **Sable 2.0.6** — скрывает кнопку `Sub-Level Settings...` в главном меню настроек, не отключая Sable и функциональность подуровней.
@@ -226,11 +226,11 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 
 ## Исправления датапаков и рецептов
 
-- **Sable Physics Compat 1.3.0 + Sable 2.0.7** — исправлен JSON-тег упругих блоков; список совместимости парящих блоков Aeronautics разделён на отдельные JSON-объекты, как требует Sable. Все 13 исходных настроек плавучести сохранены.
+- **Sable Physics Compat 1.3.0 + Sable 2.0.7** — исправлен JSON-тег упругих блоков; все 13 настроек плавучести Aeronautics сохранены. Профили с отсутствующими блоками или тегами пропускаются до регистрации соответствующего содержимого и автоматически применяются, когда оно установлено.
 - **Copycats+ 3.0.11 + Sable** — запись физики Catwalk теперь указывает на настоящий блок, лежащий в основе предмета: `copycats:copycat_board`. У него уже есть штатные значения массы и объёма.
 - **Jaden's Nether Expansion 2.4.1** — отключены только шесть устаревших рецептов/достижений, ссылающихся на незарегистрированные предметы. Остальной контент Nether Expansion не затрагивается.
 - **Ender's Delight 1.3.1** — отключён некорректный дублирующий рецепт нарезки Chorus Pie; рабочий рецепт `cutting/chorus_pie.json` оставлен без изменений.
-- **Luki's Crazy Chambers 1.0.3 + Lithostitched 1.8.1** — добавлены два отсутствующих пула, на которые ссылаются jigsaw-блоки. Для 37 заглушек `minecraft:south` задан пустой пул: их `name` и `target` уже равны `minecraft:empty`, поэтому они не должны присоединять новые комнаты.
+- **Luki's Crazy Chambers 1.0.3 + Lithostitched 1.8.1** — добавлены два отсутствующих пула, на которые ссылаются jigsaw-блоки. Для 37 заглушек `minecraft:south` используется взвешенный `minecraft:empty_pool_element`: сам пул теперь корректно заполнен, но новая комната не присоединяется, поскольку `name` и `target` заглушек равны `minecraft:empty`.
 
 ## Поддерживаемые версии
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix EMF 3.3.17 + Sodium 0.8.15 vertex-writer discovery: use Sodium's actual `VertexBufferWriter` return type for `tryOf`, then resolve the fallback `sodium$push` method. Keep the Mixin fieldless so no uninitialized static state is merged into EMF's target class.
+- Skip Sable 2.0.7 physics definitions only when their block or tag selector is absent from the active registry. Optional Sable Physics Compat definitions remain available and apply normally as soon as the referenced mod content is installed.
+- Replace the zero-element `minecraft:south` template pool with a weighted `minecraft:empty_pool_element`. The pool is valid and non-empty for Lithostitched, while the Crazy Chambers vault jigsaws still place no additional room.
+
 - Repair LNE Wizards' Terra, Aqua and Wind smithing-upgrade recipes. Replace the malformed `neoforge:and.conditions` field with the documented top-level `neoforge:conditions` list; keep the original ingredients/results and require LNE Wizards, Loot & Explore, Spell Engine and Elemental Wizards before resolving the optional item IDs.
 - Normalize Integrated API 1.9.1's legacy uppercase `mapIcon` values with `Locale.ROOT` before `ResourceLocation.tryParse` in both villager and wandering-trader map registration paths. This maps values such as `BANNER_YELLOW` to the registered lowercase ID `banner_yellow`.
 
