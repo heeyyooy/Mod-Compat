@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Make IDAS 1.13.7 biome references for BYG and Biomes O' Plenty optional (`required: false`). The four Redwood/Rainforest structure-biome tags remain available when those biome mods are installed and no longer emit missing-reference errors when they are absent.
+
 - Fix EMF 3.3.17 + Sodium 0.8.15 vertex-writer discovery: use Sodium's actual `VertexBufferWriter` return type for `tryOf`, then resolve the fallback `sodium$push` method. Keep the Mixin fieldless so no uninitialized static state is merged into EMF's target class.
 - Skip Sable 2.0.7 physics definitions only when their block or tag selector is absent from the active registry. Optional Sable Physics Compat definitions remain available and apply normally as soon as the referenced mod content is installed.
 - Replace the zero-element `minecraft:south` template pool with a weighted `minecraft:empty_pool_element`. The pool is valid and non-empty for Lithostitched, while the Crazy Chambers vault jigsaws still place no additional room.

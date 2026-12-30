@@ -236,6 +236,13 @@ versionRange = "[1.9.1,)"
 ordering = "AFTER"
 side = "CLIENT"
 
+[[dependencies.modcompat]]
+modId = "idas"
+type = "optional"
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "BOTH"
+
 [[mixins]]
 config = "modcompat.mixins.json"
 
