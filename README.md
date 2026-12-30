@@ -15,7 +15,7 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 - **Spell Engine + EMF** — pauses the player's EMF custom-model animations while Spell Engine's `RELEASE` animation layer is active. PlayerAnimator can therefore display RPG Series weapon skills such as Swift Strikes and Cleave without the resource-pack arm animation fighting the skill pose; EMF animations resume automatically after the release animation and its fade-out.
 - **Interactic Renewed 0.2.3 + Punchy! 3.2b** — plays Punchy's first-person main-hand interaction animation only when the local player presses RMB while aiming at a dropped item. Automatic pickups do not trigger the animation. One pickup press is consumed until the physical button is released, but a quick release and second click is treated as a new action. For food and drinks, Mod Compat plays the built-in `interact` clip as a non-protected action and cancels only the matching Punchy use moment for the pickup click. The clip therefore cannot hold back the next eating/drinking action; the following RMB click can start eating immediately.
 - **Veil 4.3.2 + Spatial GUI** — guards against unmatched OpenGL debug-group pops during 3D screen rendering.
-- **Dynamic Surroundings 0.4.9** — hides the `Configure Sounds` and `Attributions` buttons from the vanilla Music & Sounds settings screen without disabling the mod or changing its sound features.
+- **Dynamic Surroundings 0.4.9 + Ecliptic Seasons 0.15.6.2** — installs an `ISeasonalInformation` provider backed by Ecliptic Seasons' public API. Dynamic Surroundings receives the current season and solar-term phase, localized season label, position-dependent seasonal temperature, seasonal precipitation type, active local rain/snow and precipitation height. The original Dynamic Surroundings provider is preserved when Ecliptic Seasons is absent. Also hides the `Configure Sounds` and `Attributions` buttons without disabling Dynamic Surroundings' sound features.
 - **Sable 2.0.6** — hides the `Sub-Level Settings...` button from the vanilla Options screen without disabling Sable or its sub-level functionality.
 - **Diegesis + Deck the Fir + Hands-On + EMF** — keeps EMF player models and textures while coordinating per-player CEM animations with active Diegesis body poses.
 
@@ -51,6 +51,10 @@ EMF's `registerPauseCondition` API is used to pause CEM animations for a player 
 Veil 4.3.2 mirrors Minecraft's render-profiler push/pop calls to OpenGL debug-group operations. An unmatched glPopDebugGroup() produces GL_STACK_UNDERFLOW. Mod Compat tracks Veil debug groups on the GL render thread and suppresses a pop only when no matching tracked push exists while Spatial GUI is active or closing.
 
 This is a diagnostics-only workaround: it does not disable Spatial GUI, change Sable's sub-level rendering, hide blocks, or pause physics and world simulation.
+
+### Dynamic Surroundings / Ecliptic Seasons seasonal provider
+
+When Ecliptic Seasons 0.15.6.2 is loaded, Mod Compat replaces the provider selected by Dynamic Surroundings 0.4.9 (Serene Seasons or Vanilla) with a proxy implementing Dynamic Surroundings' `ISeasonalInformation` interface. It reads the live season and early/mid/late phase from `EclipticSeasonsApi`, uses `EclipticUtil.getTemperatureFloat` for the seasonal temperature at each queried position, and uses the Ecliptic API for seasonal precipitation plus active local rain/snow and its type. This lets Dynamic Surroundings' existing weather and fog systems consume Ecliptic's climate instead of Serene Seasons or vanilla biome values. No Serene Seasons shim is required for this adapter, and there is no hard compile-time dependency on either mod. If Ecliptic Seasons is not installed, the original Dynamic Surroundings provider resolution is used unchanged.
 
 ### Dynamic Surroundings sound settings
 
@@ -140,7 +144,7 @@ MIT.
 - **Swivel + езда на лошади** — во время ударов, натягивания/выстрела из лука, использования арбалета/трезубца и заклинаний Spell Engine / RPG Series всадник целится независимо от лошади. Лошадь сохраняет прежний курс, а стандартная синхронизация поворота пассажира временно отключается; после завершения действия обычная посадка восстанавливается. Хитбокс Better Combat также использует направление камеры. Horseman необязателен.
 - **Interactic Renewed 0.2.3 + Punchy! 3.2b** — запускает анимацию взаимодействия основной рукой Punchy только при нажатии ПКМ, когда прицел наведён на выброшенный предмет. Автоматический подбор при ходьбе больше не запускает анимацию. Нажатие считается занятым до физического отпускания ПКМ, но быстрое отпускание и повторное нажатие считается новым действием. Для еды и напитков запускается встроенный клип Punchy `interact` без защиты от замены: соответствующее событие `use` отменяется только для нажатия подбора, а следующий клик может сразу запустить обычную анимацию поедания или питья.
 - **Veil 4.3.2 + Spatial GUI** — защищает стек OpenGL debug-групп от лишнего pop во время отрисовки 3D-интерфейса.
-- **Dynamic Surroundings 0.4.9** — скрывает кнопки `Configure Sounds` и `Attributions` в меню «Музыка и звуки», не отключая сам мод и его звуковые функции.
+- **Dynamic Surroundings 0.4.9 + Ecliptic Seasons 0.15.6.2** — подключает полноценный сезонный провайдер на базе публичного API Ecliptic Seasons: сезон и фазу, локализованное название, сезонную температуру в каждой позиции, тип осадков и активный дождь/снег. Без Ecliptic Seasons исходный выбор провайдера Dynamic Surroundings сохраняется. Также скрывает кнопки `Configure Sounds` и `Attributions`, не отключая звуковые функции.
 - **Sable 2.0.6** — скрывает кнопку `Sub-Level Settings...` в главном меню настроек, не отключая Sable и функциональность подуровней.
 - **Diegesis + Deck the Fir + Hands-On + EMF** — сохраняет модели и текстуры игроков EMF и синхронизирует CEM-анимации с активными позами тела Diegesis.
 
@@ -173,9 +177,9 @@ Veil 4.3.2 сопоставляет вызовы push/pop игрового пр�
 
 Это исправление затрагивает только диагностический стек OpenGL: Spatial GUI остаётся включённым, отрисовка подуровней Sable не отключается, блоки не скрываются, физика и симуляция мира продолжают работать.
 
-### Dynamic Surroundings / Serene Seasons: резервный расчёт осадков
+### Dynamic Surroundings / Ecliptic Seasons: сезонный провайдер
 
-Dynamic Surroundings 0.4.9 вызывает `SeasonHooks.getPrecipitationAtSeasonal` в интеграции с Serene Seasons. Используемый в сборке мост Ecliptic Seasons не предоставляет этот метод. Mod Compat перенаправляет только этот вызов на штатный расчёт осадков биома Minecraft, устраняя повторяющийся `NoSuchMethodError` в обработчике тумана. Остальные функции погоды, тумана и звука Dynamic Surroundings остаются включёнными; для этого резервного пути используется тип осадков самого биома без сезонной модификации.
+Когда установлен Ecliptic Seasons 0.15.6.2, Mod Compat заменяет выбранный Dynamic Surroundings 0.4.9 провайдер Serene Seasons/Vanilla на реализацию его интерфейса `ISeasonalInformation`, которая обращается напрямую к публичному API Ecliptic Seasons. Передаются текущий сезон и фаза (ранняя, средняя или поздняя), локализованное название, сезонная температура биома в конкретной позиции через `EclipticUtil.getTemperatureFloat`, сезонный тип осадков, а также состояние активного локального дождя/снега и его тип. Поэтому существующие системы погоды и тумана Dynamic Surroundings получают климатические данные Ecliptic Seasons, а не значения Serene Seasons или обычного биома. Совместимость не требует Serene Seasons или его API-моста и не добавляет жёсткой зависимости на этапе компиляции. Если Ecliptic Seasons не установлен, Dynamic Surroundings использует исходный механизм выбора провайдера без изменений.
 
 ### Настройки звука Dynamic Surroundings
 

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Fix Dynamic Surroundings 0.4.9's Serene Seasons fog-handler crash when the Ecliptic Seasons bridge does not expose `SeasonHooks.getPrecipitationAtSeasonal`. Redirect only that call to the biome's vanilla precipitation calculation; keep Dynamic Surroundings and its other weather/fog features enabled.
+- Add a full Dynamic Surroundings 0.4.9 + Ecliptic Seasons 0.15.6.2 seasonal-provider adapter. Replace Dynamic Surroundings' Serene Seasons/Vanilla provider with an `ISeasonalInformation` proxy backed by Ecliptic's public API for current season and phase, translated season name, position-based seasonal temperature, seasonal precipitation type, active local rain/snow and precipitation height. Keep the original Dynamic Surroundings provider selection unchanged when Ecliptic Seasons is absent; remove the previous vanilla-precipitation crash workaround.
 - Repair Sable Physics Compat 1.3.0 data for Sable 2.0.7: fix the malformed optional bouncy tag, split the 13 Aeronautics floating-block definitions into valid single-object resources, and correct Copycats+'s Catwalk physics selector to its backing `copycats:copycat_board` block.
 - Disable only obsolete Jaden's Nether Expansion 2.4.1 recipe/advancement resources that reference unregistered item IDs; leave all other recipes and content intact.
 - Disable Ender's Delight's malformed legacy Chorus Pie slicing recipe while retaining its valid canonical cutting recipe.
