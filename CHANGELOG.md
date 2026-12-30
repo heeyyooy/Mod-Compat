@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Update optional dependency metadata to accept Sable 2.0.7 and newer, and Veil 4.6.0 and newer. Keep the existing client-side compatibility hooks and Mod Compat version unchanged.
+
 - Fix Player Extension X eye animations and FAUNA rider pose together while riding Book of Dragons dragons. Ignore only FAUNA Engine's `ForeignModels` pause predicate for the local player. Before EMF evaluates CEM, copy the six live rider-pose transforms from the FAUNA-modified `PlayerModel` into EMF's separate `EMFModelPartVanilla` copies; after CEM, restore those transforms on the EMF parts that are actually rendered. `player_face.jpm` remains animated because its eye, pupil, eyelid and blink children are not among the six restored parts. All other EMF pause conditions remain active.
 
 - Fix the BetterGrassify Reforged 1.8.8 + Ecliptic Seasons 0.15.6.2 grass-block snow conflict. Read BetterGrassify's real configuration and use its own `SpriteCalculator` to obtain the vanilla snow-layer top sprite used by Better Snow. Add UV-remapped copies of Ecliptic's horizontal snowy-grass faces, retextured with that sprite and offset outward by 1/128 block. The original Ecliptic side faces and top snow remain intact underneath; the compatibility no longer depends on BetterGrassify's real-neighbor ghost-layer predicate. No block states are changed.
