@@ -159,6 +159,34 @@ versionRange = "[0.32.2,)"
 ordering = "AFTER"
 side = "CLIENT"
 
+[[dependencies.modcompat]]
+modId = "sablephysicscompat"
+type = "optional"
+versionRange = "[1.3.0,)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.modcompat]]
+modId = "copycats"
+type = "optional"
+versionRange = "[3.0.11,)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.modcompat]]
+modId = "netherexp"
+type = "optional"
+versionRange = "[2.4.1,)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.modcompat]]
+modId = "endersdelight"
+type = "optional"
+versionRange = "[1.3.1,)"
+ordering = "AFTER"
+side = "CLIENT"
+
 [[mixins]]
 config = "modcompat.mixins.json"
 

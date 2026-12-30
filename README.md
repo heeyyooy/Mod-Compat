@@ -70,6 +70,13 @@ For Deck the Fir, Mod Compat also adjusts Diegesis' EMF player-model ownership c
 
 The frame-level synchronization also covers visible Diegesis body animations triggered by Hands-On Furniture and Hands-On Delight. The integration is client-side and uses EMF's pause/resume API. If the required API is unavailable, the Diegesis/EMF integration remains inactive rather than disabling EMF or the resource pack.
 
+## Data-pack and recipe compatibility
+
+- **Sable Physics Compat 1.3.0 + Sable 2.0.7** — repairs the optional bouncy-block tag, splits the Aeronautics floating-block compatibility list into the single-object JSON files required by Sable, and preserves all 13 original floating-block definitions.
+- **Copycats+ 3.0.11 + Sable** — maps the Catwalk item's physics compatibility entry to its actual backing block, `copycats:copycat_board`, which already has the intended mass and volume.
+- **Jaden's Nether Expansion 2.4.1** — disables only six obsolete recipe/advancement resources that reference unregistered item IDs. Other Nether Expansion recipes and content are unchanged.
+- **Ender's Delight 1.3.1** — disables the malformed legacy duplicate Chorus Pie slicing recipe; the valid `cutting/chorus_pie.json` recipe remains enabled.
+
 ## Supported versions
 
 - BetterGrassify Reforged: 1.8.8 (optional)
@@ -183,6 +190,13 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 Для Deck the Fir Mod Compat также изменяет проверку владения моделью игрока в Diegesis: наличие модели игрока EMF больше не заставляет станционную куклу Diegesis уступать управление позой персонажа. Это изменение включается только при наличии Diegesis, Deck the Fir и необходимого API анимаций EMF. Остальные проверки совместимости анимаций Diegesis сохраняются.
 
 Покадровая синхронизация также охватывает видимые анимации тела Diegesis, которые запускают Hands-On Furniture и Hands-On Delight. Исправление работает на клиенте через API EMF для приостановки и возобновления анимаций. Если необходимого API нет, интеграция Diegesis/EMF не включается и не отключает EMF или ресурспак.
+
+## Исправления датапаков и рецептов
+
+- **Sable Physics Compat 1.3.0 + Sable 2.0.7** — исправлен JSON-тег упругих блоков; список совместимости парящих блоков Aeronautics разделён на отдельные JSON-объекты, как требует Sable. Все 13 исходных настроек плавучести сохранены.
+- **Copycats+ 3.0.11 + Sable** — запись физики Catwalk теперь указывает на настоящий блок, лежащий в основе предмета: `copycats:copycat_board`. У него уже есть штатные значения массы и объёма.
+- **Jaden's Nether Expansion 2.4.1** — отключены только шесть устаревших рецептов/достижений, ссылающихся на незарегистрированные предметы. Остальной контент Nether Expansion не затрагивается.
+- **Ender's Delight 1.3.1** — отключён некорректный дублирующий рецепт нарезки Chorus Pie; рабочий рецепт `cutting/chorus_pie.json` оставлен без изменений.
 
 ## Поддерживаемые версии
 

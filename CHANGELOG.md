@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Repair Sable Physics Compat 1.3.0 data for Sable 2.0.7: fix the malformed optional bouncy tag, split the 13 Aeronautics floating-block definitions into valid single-object resources, and correct Copycats+'s Catwalk physics selector to its backing `copycats:copycat_board` block.
+- Disable only obsolete Jaden's Nether Expansion 2.4.1 recipe/advancement resources that reference unregistered item IDs; leave all other recipes and content intact.
+- Disable Ender's Delight's malformed legacy Chorus Pie slicing recipe while retaining its valid canonical cutting recipe.
+
 - Update optional dependency metadata to accept Sable 2.0.7 and newer, and Veil 4.6.0 and newer. Keep the existing client-side compatibility hooks and Mod Compat version unchanged.
 
 - Fix Player Extension X eye animations and FAUNA rider pose together while riding Book of Dragons dragons. Ignore only FAUNA Engine's `ForeignModels` pause predicate for the local player. Before EMF evaluates CEM, copy the six live rider-pose transforms from the FAUNA-modified `PlayerModel` into EMF's separate `EMFModelPartVanilla` copies; after CEM, restore those transforms on the EMF parts that are actually rendered. `player_face.jpm` remains animated because its eye, pupil, eyelid and blink children are not among the six restored parts. All other EMF pause conditions remain active.
