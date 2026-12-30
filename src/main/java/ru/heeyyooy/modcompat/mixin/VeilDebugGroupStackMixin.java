@@ -10,7 +10,7 @@ import ru.heeyyooy.modcompat.compat.SpatialGuiState;
 import ru.heeyyooy.modcompat.compat.VeilDebugGroupState;
 
 /**
- * Guards Veil 4.3.2's GL debug-group stack against unmatched profiler pops while
+ * Guards Veil's GL debug-group stack against unmatched profiler pops while
  * Spatial GUI is rendering a screen. This does not change rendering or physics.
  */
 @Pseudo
