@@ -241,10 +241,10 @@ public final class DynamicSurroundingsEclipticSeasonsAdapter {
                 return ((Number) value).floatValue();
             } catch (InvocationTargetException exception) {
                 logApiFailure("seasonal biome temperature", exception.getCause());
-                return level.getBiome(pos).value().getTemperature(pos);
+                return level.getBiome(pos).value().getBaseTemperature();
             } catch (ReflectiveOperationException | ClassCastException exception) {
                 logApiFailure("seasonal biome temperature", exception);
-                return level.getBiome(pos).value().getTemperature(pos);
+                return level.getBiome(pos).value().getBaseTemperature();
             }
         }
 
@@ -348,9 +348,7 @@ public final class DynamicSurroundingsEclipticSeasonsAdapter {
             if (precipitation == Biome.Precipitation.NONE || precipitationHeight(pos) > pos.getY()) {
                 return Biome.Precipitation.NONE;
             }
-            return level.getBiome(pos).value().getTemperature(pos) < 0.15F
-                    ? Biome.Precipitation.SNOW
-                    : Biome.Precipitation.RAIN;
+            return precipitation;
         }
 
         private static String enumName(Object value) {
