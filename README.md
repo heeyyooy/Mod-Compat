@@ -16,6 +16,9 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 - **Interactic Renewed 0.2.3 + Punchy! 3.2b** — plays Punchy's first-person main-hand interaction animation only when the local player presses RMB while aiming at a dropped item. Automatic pickups do not trigger the animation. One pickup press is consumed until the physical button is released, but a quick release and second click is treated as a new action. For food and drinks, Mod Compat plays the built-in `interact` clip as a non-protected action and cancels only the matching Punchy use moment for the pickup click. The clip therefore cannot hold back the next eating/drinking action; the following RMB click can start eating immediately.
 - **Veil 4.3.2 + Spatial GUI** — guards against unmatched OpenGL debug-group pops during 3D screen rendering.
 - **Dynamic Surroundings 0.4.9 + Ecliptic Seasons 0.15.6.2** — installs an `ISeasonalInformation` provider backed by Ecliptic Seasons' public API. Dynamic Surroundings receives the current season and solar-term phase, localized season label, position-dependent seasonal temperature, seasonal precipitation type, active local rain/snow and precipitation height. The original Dynamic Surroundings provider is preserved when Ecliptic Seasons is absent. Also hides the `Configure Sounds` and `Attributions` buttons without disabling Dynamic Surroundings' sound features.
+- **Luki's Crazy Chambers 1.0.3 + Lithostitched 1.8.1** — restores the missing `melee_spawner` and `spawner/breeze_spawner` pools and provides an empty `minecraft:south` pool for the mod's non-connecting vault jigsaws. Existing chamber and spawner templates are retained.
+- **Quark 4.1-491 + Zeta 1.1-41** — normalizes Zeta's tracked spawn category to each entity type's registered category. This fixes Quark's Stoneling, Toretoise and Foxhound being added to biome spawn lists as monsters even though they are registered as creatures.
+- **EMF 3.3.17 + Sodium 0.8.15** — fixes EMF's Sodium vertex-writer fallback lookup to use Sodium's `sodium$push` method when the newer API exposes `tryOf` together with the namespaced writer method.
 - **Sable 2.0.6** — hides the `Sub-Level Settings...` button from the vanilla Options screen without disabling Sable or its sub-level functionality.
 - **Diegesis + Deck the Fir + Hands-On + EMF** — keeps EMF player models and textures while coordinating per-player CEM animations with active Diegesis body poses.
 
@@ -80,6 +83,7 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 - **Copycats+ 3.0.11 + Sable** — maps the Catwalk item's physics compatibility entry to its actual backing block, `copycats:copycat_board`, which already has the intended mass and volume.
 - **Jaden's Nether Expansion 2.4.1** — disables only six obsolete recipe/advancement resources that reference unregistered item IDs. Other Nether Expansion recipes and content are unchanged.
 - **Ender's Delight 1.3.1** — disables the malformed legacy duplicate Chorus Pie slicing recipe; the valid `cutting/chorus_pie.json` recipe remains enabled.
+- **Luki's Crazy Chambers 1.0.3 + Lithostitched 1.8.1** — adds the two missing pool definitions referenced by existing jigsaws. Thirty-seven `minecraft:south` placeholders use an empty pool because their jigsaw names and targets are both `minecraft:empty`; they are not intended to attach another room.
 
 ## Supported versions
 
@@ -97,6 +101,16 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 - FAUNA Engine: 1.3 (NeoForge 1.21.1)
 - Veil: 4.3.2 (also bundled inside Sable 2.0.6)
 - Dynamic Surroundings: 0.4.9 (NeoForge)
+- Luki's Crazy Chambers: 1.0.3 (необязательный)
+- Lithostitched: 1.8.1 (необязательный)
+- Quark: 4.1-491 (необязательный; через Zeta)
+- Zeta: 1.1-41 (необязательный)
+- Sodium: 0.8.15 (необязательный)
+- Luki's Crazy Chambers: 1.0.3 (optional)
+- Lithostitched: 1.8.1 (optional)
+- Quark: 4.1-491 (optional; via Zeta)
+- Zeta: 1.1-41 (optional)
+- Sodium: 0.8.15 (optional)
 - Sable: 2.0.6 (NeoForge)
 - Diegesis: 1.0.0-beta.27 (NeoForge)
 - Deck the Fir: 1.0.0 (NeoForge)
@@ -145,6 +159,9 @@ MIT.
 - **Interactic Renewed 0.2.3 + Punchy! 3.2b** — запускает анимацию взаимодействия основной рукой Punchy только при нажатии ПКМ, когда прицел наведён на выброшенный предмет. Автоматический подбор при ходьбе больше не запускает анимацию. Нажатие считается занятым до физического отпускания ПКМ, но быстрое отпускание и повторное нажатие считается новым действием. Для еды и напитков запускается встроенный клип Punchy `interact` без защиты от замены: соответствующее событие `use` отменяется только для нажатия подбора, а следующий клик может сразу запустить обычную анимацию поедания или питья.
 - **Veil 4.3.2 + Spatial GUI** — защищает стек OpenGL debug-групп от лишнего pop во время отрисовки 3D-интерфейса.
 - **Dynamic Surroundings 0.4.9 + Ecliptic Seasons 0.15.6.2** — подключает полноценный сезонный провайдер на базе публичного API Ecliptic Seasons: сезон и фазу, локализованное название, сезонную температуру в каждой позиции, тип осадков и активный дождь/снег. Без Ecliptic Seasons исходный выбор провайдера Dynamic Surroundings сохраняется. Также скрывает кнопки `Configure Sounds` и `Attributions`, не отключая звуковые функции.
+- **Luki's Crazy Chambers 1.0.3 + Lithostitched 1.8.1** — восстанавливает отсутствующие пулы `melee_spawner` и `spawner/breeze_spawner`, а также добавляет пустой `minecraft:south` для заглушек хранилищ, которые не должны продолжать генерацию. Существующие шаблоны камер и спавнеров сохраняются.
+- **Quark 4.1-491 + Zeta 1.1-41** — приводит категорию спавна в записях Zeta к реальной категории регистрации сущности. Исправляет появление Stoneling, Toretoise и Foxhound в списке монстров, хотя сами сущности зарегистрированы как существа.
+- **EMF 3.3.17 + Sodium 0.8.15** — исправляет поиск метода Sodium Vertex Writer в EMF: для нового API используется `sodium$push` вместе с `tryOf`.
 - **Sable 2.0.6** — скрывает кнопку `Sub-Level Settings...` в главном меню настроек, не отключая Sable и функциональность подуровней.
 - **Diegesis + Deck the Fir + Hands-On + EMF** — сохраняет модели и текстуры игроков EMF и синхронизирует CEM-анимации с активными позами тела Diegesis.
 
@@ -205,6 +222,7 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 - **Copycats+ 3.0.11 + Sable** — запись физики Catwalk теперь указывает на настоящий блок, лежащий в основе предмета: `copycats:copycat_board`. У него уже есть штатные значения массы и объёма.
 - **Jaden's Nether Expansion 2.4.1** — отключены только шесть устаревших рецептов/достижений, ссылающихся на незарегистрированные предметы. Остальной контент Nether Expansion не затрагивается.
 - **Ender's Delight 1.3.1** — отключён некорректный дублирующий рецепт нарезки Chorus Pie; рабочий рецепт `cutting/chorus_pie.json` оставлен без изменений.
+- **Luki's Crazy Chambers 1.0.3 + Lithostitched 1.8.1** — добавлены два отсутствующих пула, на которые ссылаются jigsaw-блоки. Для 37 заглушек `minecraft:south` задан пустой пул: их `name` и `target` уже равны `minecraft:empty`, поэтому они не должны присоединять новые комнаты.
 
 ## Поддерживаемые версии
 

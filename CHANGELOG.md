@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix Luki's Crazy Chambers 1.0.3 + Lithostitched 1.8.1 worldgen references: add the missing root `melee_spawner` pool, a dedicated Breeze spawner pool, and an empty `minecraft:south` pool for non-connecting vault jigsaws whose name/target are both `minecraft:empty`.
+- Normalize Zeta `TrackedSpawnConfig.classification` to `EntityType.getCategory()` after construction. This corrects Quark 4.1-491 Stoneling, Toretoise and Foxhound registrations that were added to biome spawn lists as MONSTER despite being registered as CREATURE.
+- Fix EMF 3.3.17's Sodium 0.8.15 vertex-writer fallback: when `tryOf` exists with `sodium$push`, redirect the legacy fallback lookup from `push` to the namespaced Sodium method. Other Sodium APIs are left unchanged.
+
 - Add a full Dynamic Surroundings 0.4.9 + Ecliptic Seasons 0.15.6.2 seasonal-provider adapter. Replace Dynamic Surroundings' Serene Seasons/Vanilla provider with an `ISeasonalInformation` proxy backed by Ecliptic's public API for current season and phase, translated season name, position-based seasonal temperature, seasonal precipitation type, active local rain/snow and precipitation height. Keep the original Dynamic Surroundings provider selection unchanged when Ecliptic Seasons is absent; remove the previous vanilla-precipitation crash workaround.
 - Repair Sable Physics Compat 1.3.0 data for Sable 2.0.7: fix the malformed optional bouncy tag, split the 13 Aeronautics floating-block definitions into valid single-object resources, and correct Copycats+'s Catwalk physics selector to its backing `copycats:copycat_board` block.
 - Disable only obsolete Jaden's Nether Expansion 2.4.1 recipe/advancement resources that reference unregistered item IDs; leave all other recipes and content intact.

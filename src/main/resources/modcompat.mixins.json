@@ -6,6 +6,8 @@
   "client": [
     "DynamicSurroundingsSoundButtonsMixin",
     "DynamicSurroundingsSeasonManagerMixin",
+    "ZetaTrackedSpawnConfigCategoryMixin",
+    "EMFSodiumVertexWriterPushMixin",
     "DiegesisBodyAnimatorMixin",
     "DiegesisOtherAnimationsMixin",
     "InteracticPickupActionMixin",
