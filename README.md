@@ -4,6 +4,9 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 
 ## Integrations
 
+- **Goety 3.2.4 + EMF** — caches the baked plushie model layer per active `EntityModelSet`. Goety re-bakes the same `goety:plushie#main` layer for every block/item render; the shared layer is reused until Minecraft installs a new model set, preserving reload behavior and preventing EMF's repeated-model-creation guard from disabling the model.
+- **IDAS 1.13.7 + optional BYG / Biomes O' Plenty** — marks only the four optional biome tag entries as `required: false`. When BYG or Biomes O' Plenty is absent, IDAS no longer reports missing biome references; when installed, their biomes still enter the original structure tags.
+
 - **FAUNA Engine / Book of Dragons + EMF + Player Extension X** — ignore only FAUNA's rider-pose pause predicate for the local player while mounted. Before EMF evaluates CEM, copy the six transforms from FAUNA's live `PlayerModel` onto EMF's separate model-part copies; after CEM, restore those transforms on the EMF parts that are actually rendered. The `player_face.jpm` child parts (eyes, pupils, eyelids and blinks) remain animated, while the dragon-rider pose and every other EMF pause condition are preserved.
 
 - **BetterGrassify Reforged 1.8.8 + Ecliptic Seasons 0.15.6.2** — when Ecliptic renders seasonal snow on a grass block, Mod Compat reads BetterGrassify's own Better Snow settings and obtains its side texture through BetterGrassify's `SpriteCalculator`. It adds that sprite as separate outward-facing quads on the horizontal faces of Ecliptic's snowy grass model; the original Ecliptic faces and top snow remain underneath and unchanged. It does not depend on BetterGrassify finding a real neighboring snow block or on its separate ghost-layer renderer. The overlay respects BetterGrassify's Better Grass, Better Snow, grass-block, snowy-grass and `snow`-layer settings. Ecliptic Seasons MultiMod Patch 0.32.2 is optional.

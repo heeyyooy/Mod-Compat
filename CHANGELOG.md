@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix Goety 3.2.4 + EMF plushie model churn: reuse the baked `goety:plushie#main` model layer across block and item renders, scoped to the current `EntityModelSet` so resource reloads receive a fresh model.
+- Make IDAS 1.13.7's four BYG / Biomes O' Plenty biome tag entries optional. Missing biome mods no longer invalidate the IDAS tags; installed biome mods are still included.
+
 - Make Integrated API 1.9.1 mob-spawner entries optional when their namespace belongs to an absent optional mod (currently Ice and Fire and Ars Nouveau). Integrated API then drops only those unresolved entries; all other mobs and weights in the spawner list are retained.
 
 

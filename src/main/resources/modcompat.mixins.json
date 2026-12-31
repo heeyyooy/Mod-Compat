@@ -9,6 +9,7 @@
     "ZetaTrackedSpawnConfigCategoryMixin",
     "EMFSodiumVertexWriterPushMixin",
     "IntegratedApiMapIconNormalizationMixin",
+    "GoetyPlushieModelCacheMixin",
     "DiegesisBodyAnimatorMixin",
     "DiegesisOtherAnimationsMixin",
     "InteracticPickupActionMixin",

@@ -236,6 +236,13 @@ versionRange = "[1.9.1,)"
 ordering = "AFTER"
 side = "BOTH"
 
+[[dependencies.modcompat]]
+modId = "goety"
+type = "optional"
+versionRange = "[3.2.4,)"
+ordering = "AFTER"
+side = "CLIENT"
+
 [[mixins]]
 config = "modcompat.mixins.json"
 
