@@ -1,8 +1,6 @@
 package ru.heeyyooy.modcompat.mixin;
 
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -23,10 +21,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets = "software.bernie.geckolib.loading.FileLoader", remap = false)
 public abstract class MowziesMobsAnimationFixMixin {
-    private static final Pattern TRAILING_NAN = Pattern.compile("\\s*-\\s*NaN\\s*$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern LEADING_NAN = Pattern.compile("^NaN\\s*-\\s*(.+)$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern NEGATED_LEADING_NAN = Pattern.compile("^\\s*-\\s*\\(\\s*NaN\\s*-\\s*(.+)\\)\\s*$", Pattern.CASE_INSENSITIVE);
-
     @Inject(
             method = "loadFile(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/server/packs/resources/ResourceManager;)Lcom/google/gson/JsonObject;",
             at = @At("RETURN"),
@@ -97,17 +91,20 @@ public abstract class MowziesMobsAnimationFixMixin {
     }
 
     private static String modcompat$normalizeMolang(String expression) {
-        Matcher matcher = NEGATED_LEADING_NAN.matcher(expression);
-        if (matcher.matches())
-            return matcher.group(1).trim();
+        String value = expression.trim();
+        String lower = value.toLowerCase(java.util.Locale.ROOT);
 
-        matcher = LEADING_NAN.matcher(expression);
-        if (matcher.matches())
-            return "-(" + matcher.group(1).trim() + ")";
+        // -(NaN - x) is x when the bogus NaN offset is removed.
+        if (lower.startsWith("-(nan-") && value.endsWith(")"))
+            return value.substring(6, value.length() - 1).trim();
 
-        matcher = TRAILING_NAN.matcher(expression);
-        if (matcher.find())
-            return expression.substring(0, matcher.start()).trim();
+        // NaN - x is -x when the invalid offset is removed.
+        if (lower.startsWith("nan-"))
+            return "-(" + value.substring(4).trim() + ")";
+
+        // Remove a spurious trailing subtraction by NaN.
+        if (lower.endsWith("-nan"))
+            return value.substring(0, value.length() - 4).trim();
 
         return expression;
     }
