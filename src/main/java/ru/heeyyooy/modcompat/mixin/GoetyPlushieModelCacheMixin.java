@@ -20,7 +20,8 @@ public abstract class GoetyPlushieModelCacheMixin {
             method = "renderPlushie",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/model/geom/EntityModelSet;bakeLayer(Lnet/minecraft/client/model/geom/ModelLayerLocation;)Lnet/minecraft/client/model/geom/ModelPart;"
+                    target = "Lnet/minecraft/client/model/geom/EntityModelSet;bakeLayer(Lnet/minecraft/client/model/geom/ModelLayerLocation;)Lnet/minecraft/client/model/geom/ModelPart;",
+                    remap = true
             ),
             remap = false
     )
@@ -32,7 +33,8 @@ public abstract class GoetyPlushieModelCacheMixin {
             method = "renderItemPlushie",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/model/geom/EntityModelSet;bakeLayer(Lnet/minecraft/client/model/geom/ModelLayerLocation;)Lnet/minecraft/client/model/geom/ModelPart;"
+                    target = "Lnet/minecraft/client/model/geom/EntityModelSet;bakeLayer(Lnet/minecraft/client/model/geom/ModelLayerLocation;)Lnet/minecraft/client/model/geom/ModelPart;",
+                    remap = true
             ),
             remap = false
     )
