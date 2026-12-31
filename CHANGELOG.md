@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix Thaumaturge 1.2.1 + TooManyRecipeViewers 0.9.4 / EMI: intercept `JeiSearchIndex.filterOf` before Thaumaturge attempts to load its own Mixin accessor class directly. A dedicated JEI `IngredientFilterApi` accessor bridge preserves aspect-search reindexing after discovery and avoids `IllegalClassLoadError`. JEI and Thaumaturge remain optional; the JEI dependency is compile-only.
+
 - Fix Carved Wood 1.9.8 + Every Compat + Moonlight 3.9.12 palette generation: resize shared palette masks to each target texture's frame dimensions, and safely expand a one-color mask palette before Carved Wood's inner-palette generation. This covers Unbound log bundles and Thaumaturge's 32×32 Greatwood top without changing source textures.
 - Repair the malformed Mowzie's Mobs 1.8.2 Molang expressions in `elokosa:attack_single` and `umvuthi:supernova` before GeckoLib parses them. Normalize only the misplaced `easeInOutSine` token when GeckoLib reads it as a vector coordinate; valid easing fields are preserved.
 

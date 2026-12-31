@@ -265,6 +265,13 @@ ordering = "AFTER"
 side = "CLIENT"
 
 [[dependencies.modcompat]]
+modId = "thaumaturge"
+type = "optional"
+versionRange = "[1.2.1,)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.modcompat]]
 modId = "mowziesmobs"
 type = "optional"
 versionRange = "[1.8.2,)"

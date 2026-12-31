@@ -77,7 +77,9 @@
     "TouchMotionContainerUseMixin",
     "TouchMotionContainerScreenSupportMixin",
     "ColdSweatInhospitableToastMixin",
-    "ColdSweatInhospitableChatMixin"
+    "ColdSweatInhospitableChatMixin",
+    "ThaumaturgeJeiIngredientFilterApiAccessor",
+    "ThaumaturgeJeiSearchIndexMixin"
   ],
   "injectors": {
     "defaultRequire": 1

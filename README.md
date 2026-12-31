@@ -8,6 +8,7 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 
 - **Carved Wood 1.9.8 + Every Compat + Moonlight 3.9.12** — resize shared 16×16 palette masks to the target texture's frame size before recoloring, including 32×32 wood tops. Safely expand a single-color outer mask palette so Carved Wood can generate the six Unbound log-bundle variants without an out-of-bounds palette lookup.
 - **Mowzie's Mobs 1.8.2 + GeckoLib 4.9.3** — repair the malformed `NaN` components in `elokosa:attack_single` and `umvuthi:supernova` before GeckoLib deserializes the animations. A GeckoLib vector component that incorrectly contains the easing identifier `easeInOutSine` is normalized to zero; valid easing metadata remains unchanged.
+- **Thaumaturge 1.2.1 + TooManyRecipeViewers 0.9.4 / EMI** — replaces Thaumaturge's invalid direct reference to its own Mixin accessor in `JeiSearchIndex.filterOf` with an accessor-backed bridge. Aspect-search reindexing remains enabled after discovery, without triggering Mixin's `IllegalClassLoadError`; Thaumaturge and JEI/TMRV remain optional.
 
 - **IDAS 1.13.7 + optional BYG / Biomes O' Plenty** — marks only the four optional biome tag entries as `required: false`. When BYG or Biomes O' Plenty is absent, IDAS no longer reports missing biome references; when installed, their biomes still enter the original structure tags.
 
@@ -101,6 +102,8 @@ The frame-level synchronization also covers visible Diegesis body animations tri
 - Ecliptic Seasons MultiMod Patch: 0.32.2 (optional)
 - Minecraft: 1.21.1
 - NeoForge: 21.1.x
+- Thaumaturge: 1.2.1 (optional)
+- TooManyRecipeViewers: 0.9.4 (optional)
 - Swivel: 1.2.0+mc1.21-1.21.1
 - Spell Engine: 1.10.x (NeoForge 1.21.1; RPG Series)
 - Interactic Renewed: 0.2.3+1.21.1
@@ -160,6 +163,8 @@ MIT.
 Клиентский аддон совместимости для **Minecraft 1.21.1 / NeoForge 21.1.x**.
 
 ## Интеграции
+
+- **Thaumaturge 1.2.1 + TooManyRecipeViewers 0.9.4 / EMI** — исправляется ошибочная прямая загрузка Mixin-accessor внутри `JeiSearchIndex.filterOf`. Собственный accessor-мост сохраняет обновление поиска аспектов после их открытия и предотвращает `IllegalClassLoadError`; Thaumaturge и JEI/TMRV остаются необязательными.
 
 - **FAUNA Engine / Book of Dragons + EMF + Player Extension X** — при езде на драконе обходится только условие паузы FAUNA для локального игрока. Перед обработкой CEM шесть трансформаций копируются из реальной модели `PlayerModel`, уже изменённой FAUNA, в отдельные копии частей модели EMF. После обработки CEM эти значения восстанавливаются непосредственно в частях EMF, которые отображаются на экране. Дочерние элементы `player_face.jpm` (глаза, зрачки, веки и моргание) продолжают анимироваться, а посадочная поза драконьего всадника сохраняется. Остальные условия паузы EMF не затрагиваются.
 

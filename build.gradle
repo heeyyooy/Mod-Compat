@@ -7,6 +7,12 @@ group = project.mod_group_id
 version = project.mod_version
 
 repositories {
+    // JEI internals used only for the optional Thaumaturge accessor bridge.
+    maven {
+        name = 'BlameJared'
+        url = 'https://maven.blamejared.com'
+    }
+
     exclusiveContent {
         forRepository {
             maven {
@@ -23,6 +29,12 @@ repositories {
 dependencies {
     // Punchy API is compile-only: Mod Compat still loads without Punchy installed.
     compileOnly('maven.modrinth:8aoMKplv:aVZEe0j8') {
+        transitive = false
+    }
+
+    // JEI 19.57.0 is the internal API bundled by TooManyRecipeViewers 0.9.4.
+    // Compile-only: Mod Compat does not ship JEI or require it at runtime.
+    compileOnly('mezz.jei:jei-1.21.1-neoforge:19.57.0.449') {
         transitive = false
     }
 
