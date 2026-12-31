@@ -25,6 +25,11 @@ dependencies {
     compileOnly('maven.modrinth:8aoMKplv:aVZEe0j8') {
         transitive = false
     }
+
+    // Moonlight texture palette API used by the optional Carved Wood integration.
+    compileOnly('maven.modrinth:twkfQtEc:KHSPaB1X') {
+        transitive = false
+    }
 }
 
 base {

@@ -5,6 +5,10 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 ## Integrations
 
 - **Goety 3.2.4 + EMF** — caches the baked plushie model layer per active `EntityModelSet`. Goety re-bakes the same `goety:plushie#main` layer for every block/item render; the shared layer is reused until Minecraft installs a new model set, preserving reload behavior and preventing EMF's repeated-model-creation guard from disabling the model.
+
+- **Carved Wood 1.9.8 + Every Compat + Moonlight 3.9.12** — resize shared 16×16 palette masks to the target texture's frame size before recoloring, including 32×32 wood tops. Safely expand a single-color outer mask palette so Carved Wood can generate the six Unbound log-bundle variants without an out-of-bounds palette lookup.
+- **Mowzie's Mobs 1.8.2 + GeckoLib 4.9.3** — repair the malformed `NaN` components in `elokosa:attack_single` and `umvuthi:supernova` before GeckoLib deserializes the animations. A GeckoLib vector component that incorrectly contains the easing identifier `easeInOutSine` is normalized to zero; valid easing metadata remains unchanged.
+
 - **IDAS 1.13.7 + optional BYG / Biomes O' Plenty** — marks only the four optional biome tag entries as `required: false`. When BYG or Biomes O' Plenty is absent, IDAS no longer reports missing biome references; when installed, their biomes still enter the original structure tags.
 
 - **FAUNA Engine / Book of Dragons + EMF + Player Extension X** — ignore only FAUNA's rider-pose pause predicate for the local player while mounted. Before EMF evaluates CEM, copy the six transforms from FAUNA's live `PlayerModel` onto EMF's separate model-part copies; after CEM, restore those transforms on the EMF parts that are actually rendered. The `player_face.jpm` child parts (eyes, pupils, eyelids and blinks) remain animated, while the dragon-rider pose and every other EMF pause condition are preserved.

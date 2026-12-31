@@ -243,6 +243,34 @@ versionRange = "[3.2.4,)"
 ordering = "AFTER"
 side = "CLIENT"
 
+[[dependencies.modcompat]]
+modId = "carved_wood"
+type = "optional"
+versionRange = "[1.9.8,)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.modcompat]]
+modId = "moonlight"
+type = "optional"
+versionRange = "[3.9.12,)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.modcompat]]
+modId = "geckolib"
+type = "optional"
+versionRange = "[4.9.3,)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.modcompat]]
+modId = "mowziesmobs"
+type = "optional"
+versionRange = "[1.8.2,)"
+ordering = "AFTER"
+side = "CLIENT"
+
 [[mixins]]
 config = "modcompat.mixins.json"
 

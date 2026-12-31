@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix Carved Wood 1.9.8 + Every Compat + Moonlight 3.9.12 palette generation: resize shared palette masks to each target texture's frame dimensions, and safely expand a one-color mask palette before Carved Wood's inner-palette generation. This covers Unbound log bundles and Thaumaturge's 32×32 Greatwood top without changing source textures.
+- Repair the malformed Mowzie's Mobs 1.8.2 Molang expressions in `elokosa:attack_single` and `umvuthi:supernova` before GeckoLib parses them. Normalize only the misplaced `easeInOutSine` token when GeckoLib reads it as a vector coordinate; valid easing fields are preserved.
+
 - Fix Goety 3.2.4 + EMF plushie model churn: reuse the baked `goety:plushie#main` model layer across block and item renders, scoped to the current `EntityModelSet` so resource reloads receive a fresh model.
 - Make IDAS 1.13.7's four BYG / Biomes O' Plenty biome tag entries optional. Missing biome mods no longer invalidate the IDAS tags; installed biome mods are still included.
 
