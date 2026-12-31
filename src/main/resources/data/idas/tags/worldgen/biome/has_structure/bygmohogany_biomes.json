@@ -1,5 +1,5 @@
 {
-  "replace": false,
+  "replace": true,
   "values": [
     {
       "id": "byg:tropical_rainforest",

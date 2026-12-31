@@ -1,5 +1,5 @@
 {
-  "replace": false,
+  "replace": true,
   "values": [
     {
       "id": "biomesoplenty:redwood_forest",
