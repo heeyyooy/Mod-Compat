@@ -4,6 +4,9 @@ Client-side compatibility addon for **Minecraft 1.21.1 / NeoForge 21.1.x**.
 
 ## Integrations
 
+- **Miner's Delight 1.4.5** — repairs two broken global loot modifiers without changing their triggers, chance, or Fortune bonus. The infested-block egg drop uses NeoForge's current item-ability condition, and the burning-bat knifeless drop now points to the existing `minersdelight:smoked_bat_wing` item.
+- **My Nether's Delight 1.10.4.1** — corrects the `lootTable` field to `table` in the Bastion Treasure and Hoglin Stable chest loot modifiers, restoring the mod's bonus chest loot.
+
 - **Goety 3.2.4 + EMF** — caches the baked plushie model layer per active `EntityModelSet`. Goety re-bakes the same `goety:plushie#main` layer for every block/item render; the shared layer is reused until Minecraft installs a new model set, preserving reload behavior and preventing EMF's repeated-model-creation guard from disabling the model.
 
 - **Carved Wood 1.9.8 + Every Compat + Moonlight 3.9.12** — resize shared 16×16 palette masks to the target texture's frame size before recoloring, including 32×32 wood tops. Safely expand a single-color outer mask palette so Carved Wood can generate the six Unbound log-bundle variants without an out-of-bounds palette lookup.
@@ -237,6 +240,9 @@ Sable 2.0.6 добавляет кнопку `Sub-Level Settings...` в глав�
 Покадровая синхронизация также охватывает видимые анимации тела Diegesis, которые запускают Hands-On Furniture и Hands-On Delight. Исправление работает на клиенте через API EMF для приостановки и возобновления анимаций. Если необходимого API нет, интеграция Diegesis/EMF не включается и не отключает EMF или ресурспак.
 
 ## Исправления датапаков и рецептов
+
+- **Miner's Delight 1.4.5** — восстановлены два модификатора добычи без изменения условий, шанса выпадения и бонуса Fortune. Для яиц чешуйниц используется актуальное условие NeoForge для способности инструмента, а добыча сожжённого летучего мыша без ножа теперь выдаёт существующий предмет `minersdelight:smoked_bat_wing`.
+- **My Nether's Delight 1.10.4.1** — исправлено имя поля `lootTable` на `table` в модификаторах добычи для сундуков сокровищ бастиона и конюшни хоглинов.
 
 - **Sable Physics Compat 1.3.0 + Sable 2.0.7** — исправлен JSON-тег упругих блоков; все 13 настроек плавучести Aeronautics сохранены. Профили с отсутствующими блоками или тегами пропускаются до регистрации соответствующего содержимого и автоматически применяются, когда оно установлено.
 - **Copycats+ 3.0.11 + Sable** — запись физики Catwalk теперь указывает на настоящий блок, лежащий в основе предмета: `copycats:copycat_board`. У него уже есть штатные значения массы и объёма.

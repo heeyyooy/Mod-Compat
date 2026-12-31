@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix Miner's Delight 1.4.5 loot modifiers: use NeoForge's current `can_item_perform_ability` condition for the pickaxe-only infested-block drop, and replace the nonexistent `minersdelight:baked_bat_wing` with `minersdelight:smoked_bat_wing`. Preserve the original 35%/50% rolls, the burning-bat and no-knife checks, and the Fortune bonus.
+- Fix My Nether's Delight 1.10.4.1 Bastion Treasure and Hoglin Stable loot modifiers by renaming the serializer field `lootTable` to `table`; the original loot-table targets and conditions are unchanged.
+
 - Fix Thaumaturge 1.2.1 + TooManyRecipeViewers 0.9.4 / EMI: intercept `JeiSearchIndex.filterOf` before Thaumaturge attempts to load its own Mixin accessor class directly. A dedicated JEI `IngredientFilterApi` accessor bridge preserves aspect-search reindexing after discovery and avoids `IllegalClassLoadError`. JEI and Thaumaturge remain optional; the JEI dependency is compile-only.
 
 - Fix Carved Wood 1.9.8 + Every Compat + Moonlight 3.9.12 palette generation: resize shared palette masks to each target texture's frame dimensions, and safely expand a one-color mask palette before Carved Wood's inner-palette generation. This covers Unbound log bundles and Thaumaturge's 32×32 Greatwood top without changing source textures.

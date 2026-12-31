@@ -278,6 +278,20 @@ versionRange = "[1.8.2,)"
 ordering = "AFTER"
 side = "CLIENT"
 
+[[dependencies.modcompat]]
+modId = "minersdelight"
+type = "optional"
+versionRange = "[1.4.5,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.modcompat]]
+modId = "mynethersdelight"
+type = "optional"
+versionRange = "[1.10.4.1,)"
+ordering = "AFTER"
+side = "BOTH"
+
 [[mixins]]
 config = "modcompat.mixins.json"
 
